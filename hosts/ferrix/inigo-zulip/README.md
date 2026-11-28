@@ -24,8 +24,9 @@ services.hermes-agent = {
       typing_indicator = false;
       extra = {
         site = "https://chat.mmjo.com";
-        bot_email = "inigo-bot@chat.mmjo.com";
-        allowed_email = "michael@mmjo.com";
+        bot_email = "inigo@mmjo.com";
+        allowed_email = "admin@mmjo.com";
+        allowed_user_id = 8;
       };
     };
   };
@@ -36,6 +37,13 @@ services.hermes-agent = {
 shown defaults. The installed Hermes also promotes untyped platform-level keys
 into `extra`, so `settings.platforms.zulip.site`, `.bot_email`, and `.allowed_email`
 are equivalent. Do not configure a token, API key, or allow-all setting.
+
+Ferrix pins `allowed_user_id = 8` because the owner's real email is private and
+the API may expose only `user8@chat.mmjo.com`. A pinned ID takes precedence over
+email matching; an absent, inactive, bot, or duplicate matching ID fails closed,
+without falling back to another account that happens to match the email label.
+The configured ID must be a positive integer, not a string or boolean. Email
+matching remains available only when the optional ID is not configured.
 
 The service must provide systemd credential **`inigo-zulip-api-key`**. The adapter
 reads only `$CREDENTIALS_DIRECTORY/inigo-zulip-api-key`; there is no dotenv,
@@ -56,7 +64,8 @@ needed.
 ## Authorization and lifecycle
 
 - Authenticate `users/me` and `users` over HTTPS. Require the configured account
-  to be a bot and resolve exactly one active, non-bot owner by configured email.
+  to be a bot and resolve exactly one active, non-bot owner by the pinned ID
+  when configured, otherwise by the configured email.
 - Compare incoming numeric `sender_id` to that server-resolved owner ID, never
   `sender_email`. Require `type: private` and exactly the bot/owner recipient IDs.
   Ignore streams, group DMs, bot/self messages, and malformed messages.

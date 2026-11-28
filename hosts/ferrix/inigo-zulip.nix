@@ -20,8 +20,9 @@ in
       typing_indicator = false;
       extra = {
         site = "https://chat.mmjo.com";
-        bot_email = "inigo-bot@chat.mmjo.com";
-        allowed_email = "michael@mmjo.com";
+        bot_email = "inigo@mmjo.com";
+        allowed_email = "admin@mmjo.com";
+        allowed_user_id = 8;
       };
     };
   };
@@ -30,14 +31,21 @@ in
   system.build.inigoZulipPlugin = inigoZulipPlugin;
   system.build.inigoZulipProvision = inigoZulipProvision;
 
+  # Named credstore loads are optional when absent. The dashboard can remain
+  # available to diagnose bootstrap failures without having a bot key yet.
+  systemd.tmpfiles.rules = [
+    "d /run/credstore 0700 root root -"
+    "L+ /run/credstore/inigo-zulip-api-key - root root - /var/lib/inigo-zulip/api-key"
+  ];
+
   # The account and API key are mutable application state, never build inputs.
-  # Fail closed rather than starting the gateway with an unverified bot identity.
+  # Gateway startup requires successful provisioning; independent watches use
+  # their own timers rather than weakening this account/credential gate.
   systemd.services.inigo-zulip-provision = {
     description = "Provision Inigo's owner-only Zulip bot";
     after = [ "zulip.service" ];
     requires = [ "zulip.service" ];
     before = [ "hermes-agent.service" ];
-    requiredBy = [ "hermes-agent.service" ];
     path = [
       pkgs.coreutils
       pkgs.curl
@@ -76,12 +84,19 @@ in
     };
   };
 
-  # Only the gateway needs the bot key, not the dashboard/backend or CLI.
+  # Both chat surfaces need read-only API tools; the key never enters settings.
   systemd.services.hermes-agent = {
     after = [ "inigo-zulip-provision.service" ];
     requires = [ "inigo-zulip-provision.service" ];
     serviceConfig.LoadCredential = [
-      "inigo-zulip-api-key:/var/lib/inigo-zulip/api-key"
+      "inigo-zulip-api-key"
+    ];
+  };
+  systemd.services.hermes-backend = {
+    after = [ "inigo-zulip-provision.service" ];
+    wants = [ "inigo-zulip-provision.service" ];
+    serviceConfig.LoadCredential = [
+      "inigo-zulip-api-key"
     ];
   };
 }

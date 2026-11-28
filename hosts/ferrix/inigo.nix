@@ -47,7 +47,10 @@ let
   mcpNixosPackage = mcpNixos.lib.mkMcpNixos { inherit pkgs; };
 in
 {
-  imports = [ ./inigo-zulip.nix ];
+  imports = [
+    ./carved-case-watch.nix
+    ./inigo-zulip.nix
+  ];
 
   sops.secrets = {
     "inigo/age-key" = {

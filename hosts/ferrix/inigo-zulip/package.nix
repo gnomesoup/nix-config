@@ -13,8 +13,11 @@ stdenvNoCC.mkDerivation {
     fileset = lib.fileset.unions [
       ./__init__.py
       ./adapter.py
+      ./api_tools.py
       ./plugin.yaml
       ./test_adapter.py
+      ./test_api_tools.py
+      ./test_identity_privacy.py
     ];
   };
 
@@ -35,7 +38,8 @@ stdenvNoCC.mkDerivation {
     runHook preInstall
 
     mkdir -p "$out"
-    cp __init__.py adapter.py plugin.yaml "$out/"
+    cp __init__.py adapter.py api_tools.py plugin.yaml \
+      test_adapter.py test_api_tools.py test_identity_privacy.py "$out/"
 
     runHook postInstall
   '';
@@ -44,7 +48,7 @@ stdenvNoCC.mkDerivation {
   installCheckPhase = ''
     runHook preInstallCheck
 
-    INIGO_ZULIP_PLUGIN_DIR="$out" ${hermesVenv}/bin/python3 test_adapter.py -v
+    INIGO_ZULIP_PLUGIN_DIR="$out" ${hermesVenv}/bin/python3 -m unittest discover -s "$out" -v
 
     runHook postInstallCheck
   '';

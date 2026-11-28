@@ -68,7 +68,11 @@ class ZulipClient:
             raise ZulipError()
         return payload
 
-    async def resolve_identities(self, allowed_email):
+    async def resolve_identities(self, allowed_email, allowed_user_id=None):
+        if allowed_user_id is not None and (
+            type(allowed_user_id) is not int or not 1 <= allowed_user_id <= 2147483647
+        ):
+            raise ZulipError("IDENTITY_ERROR")
         own = await self.request("GET", "users/me")
         users = await self.request("GET", "users")
         members = users.get("members")
@@ -78,8 +82,12 @@ class ZulipClient:
             user
             for user in members
             if isinstance(user, dict)
-            and isinstance(user.get("email"), str)
-            and user["email"].casefold() == allowed_email.casefold()
+            and (
+                type(user.get("user_id")) is int and user["user_id"] == allowed_user_id
+                if allowed_user_id is not None
+                else isinstance(user.get("email"), str)
+                and user["email"].casefold() == allowed_email.casefold()
+            )
             and user.get("is_active") is True
             and user.get("is_bot") is False
         ]
@@ -110,7 +118,8 @@ class ZulipAdapter(BasePlatformAdapter):
         super().__init__(config, Platform("zulip"))
         self.site = config.extra.get("site", "https://chat.mmjo.com")
         self.bot_email = config.extra.get("bot_email", "")
-        self.allowed_email = config.extra.get("allowed_email", "michael@mmjo.com")
+        self.allowed_email = config.extra.get("allowed_email", "admin@mmjo.com")
+        self.allowed_user_id = config.extra.get("allowed_user_id")
         self._transport = transport
         self._client = None
         self._poll_task = None
@@ -130,7 +139,7 @@ class ZulipAdapter(BasePlatformAdapter):
                 self.site, self.bot_email, read_api_key(), transport=self._transport
             )
             self._own_id, self._allowed_id = await self._client.resolve_identities(
-                self.allowed_email
+                self.allowed_email, allowed_user_id=self.allowed_user_id
             )
             await self._register_queue()
         except ZulipError as error:
@@ -184,7 +193,9 @@ class ZulipAdapter(BasePlatformAdapter):
                     (
                         self._own_id,
                         self._allowed_id,
-                    ) = await self._client.resolve_identities(self.allowed_email)
+                    ) = await self._client.resolve_identities(
+                        self.allowed_email, allowed_user_id=self.allowed_user_id
+                    )
                     self.config.extra["allowed_users"] = [str(self._allowed_id)]
                     await self._register_queue()
                 payload = await self._client.request(
@@ -334,6 +345,11 @@ def validate_config(config):
     from urllib.parse import urlsplit
 
     extra = config.extra
+    if "allowed_user_id" in extra and (
+        type(extra["allowed_user_id"]) is not int
+        or not 1 <= extra["allowed_user_id"] <= 2147483647
+    ):
+        return False
     site = extra.get("site", "https://chat.mmjo.com")
     if not isinstance(site, str):
         return False
@@ -354,7 +370,7 @@ def validate_config(config):
         return False
     for email in (
         extra.get("bot_email"),
-        extra.get("allowed_email", "michael@mmjo.com"),
+        extra.get("allowed_email", "admin@mmjo.com"),
     ):
         if (
             not isinstance(email, str)

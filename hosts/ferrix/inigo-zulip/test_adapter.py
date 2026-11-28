@@ -105,7 +105,7 @@ class IdentityTests(unittest.IsolatedAsyncioTestCase):
                     "members": [
                         {
                             "user_id": 23,
-                            "email": "michael@mmjo.com",
+                            "email": "admin@mmjo.com",
                             "is_bot": False,
                             "is_active": True,
                         },
@@ -127,7 +127,7 @@ class IdentityTests(unittest.IsolatedAsyncioTestCase):
         )
         try:
             self.assertEqual(
-                await client.resolve_identities("michael@mmjo.com"), (9, 23)
+                await client.resolve_identities("admin@mmjo.com"), (9, 23)
             )
             self.assertEqual(paths, ["/api/v1/users/me", "/api/v1/users"])
         finally:
@@ -139,7 +139,7 @@ class IdentityTests(unittest.IsolatedAsyncioTestCase):
         valid_own = {"user_id": 9, "email": "inigo@example.com", "is_bot": True}
         valid_owner = {
             "user_id": 23,
-            "email": "michael@mmjo.com",
+            "email": "admin@mmjo.com",
             "is_bot": False,
             "is_active": True,
         }
@@ -177,7 +177,7 @@ class IdentityTests(unittest.IsolatedAsyncioTestCase):
                     self.subTest(own=own, members=members),
                     self.assertRaises(adapter.ZulipError),
                 ):
-                    await client.resolve_identities("michael@mmjo.com")
+                    await client.resolve_identities("admin@mmjo.com")
             finally:
                 await client.close()
 
@@ -263,7 +263,7 @@ class InboundTests(unittest.TestCase):
         for change in [
             {"type": "stream"},
             {"sender_id": 9},
-            {"sender_id": 24, "sender_email": "michael@mmjo.com"},
+            {"sender_id": 24, "sender_email": "admin@mmjo.com"},
             {"sender_id": "23"},
             {"sender_id": True},
             {"sender_is_bot": True},
@@ -307,7 +307,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                     "members": [
                         {
                             "user_id": 23,
-                            "email": "michael@mmjo.com",
+                            "email": "user23@chat.mmjo.com",
                             "is_bot": False,
                             "is_active": True,
                         }
@@ -348,7 +348,10 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                 await asyncio.Event().wait()
             return httpx.Response(200, json={"result": "success", **payload})
 
-        config = PlatformConfig(enabled=True, extra={"bot_email": "inigo@example.com"})
+        config = PlatformConfig(
+            enabled=True,
+            extra={"bot_email": "inigo@example.com", "allowed_user_id": 23},
+        )
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as directory:
             Path(directory, "inigo-zulip-api-key").write_text("test-secret")
             Path(directory, "config.yaml").write_text("{}")
@@ -402,7 +405,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(result.message_id, "102")
                     self.assertEqual(
                         await instance.get_chat_info("23"),
-                        {"name": "michael@mmjo.com", "type": "dm"},
+                        {"name": "admin@mmjo.com", "type": "dm"},
                     )
                 finally:
                     await instance.disconnect()
@@ -440,7 +443,8 @@ class ReliabilityTests(unittest.IsolatedAsyncioTestCase):
                 ):
                     instance = adapter.ZulipAdapter(
                         PlatformConfig(
-                            enabled=True, extra={"bot_email": "inigo@example.com"}
+                            enabled=True,
+                            extra={"bot_email": "inigo@example.com", "allowed_user_id": 23}
                         ),
                         transport=httpx.MockTransport(serve),
                     )
@@ -464,7 +468,7 @@ class ReliabilityTests(unittest.IsolatedAsyncioTestCase):
                         members=[
                             {
                                 "user_id": 23,
-                                "email": "michael@mmjo.com",
+                                "email": "admin@mmjo.com",
                                 "is_active": True,
                                 "is_bot": True,
                             }
@@ -631,7 +635,7 @@ class ReliabilityTests(unittest.IsolatedAsyncioTestCase):
                 members=[
                     {
                         "user_id": 23,
-                        "email": "michael@mmjo.com",
+                        "email": "admin@mmjo.com",
                         "is_active": True,
                         "is_bot": False,
                     }
@@ -667,7 +671,7 @@ class ReliabilityTests(unittest.IsolatedAsyncioTestCase):
                     members=[
                         {
                             "user_id": 23,
-                            "email": "michael@mmjo.com",
+                            "email": "user23@chat.mmjo.com",
                             "is_active": True,
                             "is_bot": False,
                         }

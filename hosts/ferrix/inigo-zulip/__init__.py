@@ -4,5 +4,7 @@
 
 def register(ctx):
     from .adapter import register as register_adapter
+    from .api_tools import register as register_tools
 
     register_adapter(ctx)
+    register_tools(ctx)
