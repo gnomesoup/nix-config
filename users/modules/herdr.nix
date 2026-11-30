@@ -6,6 +6,7 @@
 }:
 let
   keys = config.vimBindingKeys;
+  orchestration = pkgs.callPackage ./pi/extensions/herdr-orchestration/package.nix { };
   herdrPiIntegration = pkgs.runCommand "herdr-pi-integration" { } ''
     export HOME="$TMPDIR/home"
     export PI_CODING_AGENT_DIR="$TMPDIR/pi"
@@ -107,6 +108,8 @@ in
 
   home.file = {
     ".pi/agent/extensions/herdr-agent-state.ts".source = "${herdrPiIntegration}/herdr-agent-state.ts";
+    ".pi/agent/extensions/herdr-orchestration".source = orchestration;
     ".pi/agent/skills/herdr".source = "${pkgs.herdr}/share/skills/herdr/herdr";
+    ".pi/agent/skills/herdr-orchestration".source = ./pi/skills/herdr-orchestration;
   };
 }

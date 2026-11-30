@@ -179,6 +179,9 @@
           };
 
           pi-ask = pkgs.callPackage ./users/modules/pi/pi-ask/package.nix { };
+          pi-herdr-orchestration =
+            pkgs.callPackage ./users/modules/pi/extensions/herdr-orchestration/package.nix
+              { };
 
           paseo-test = import ./hosts/ferrix/paseo-check.nix {
             inherit pkgs;
