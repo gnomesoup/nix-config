@@ -49,6 +49,7 @@ in
 {
   imports = [
     ./carved-case-watch.nix
+    ./email-watch.nix
     ./inigo-zulip.nix
   ];
 
