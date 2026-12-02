@@ -15,6 +15,7 @@
       "chromium"
       "espanso"
       "gimp"
+      "lulu"
       "nextcloud"
       "vorta"
       "raspberry-pi-imager"
