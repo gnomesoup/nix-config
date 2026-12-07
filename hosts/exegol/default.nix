@@ -35,6 +35,8 @@ in
     freenet
   ];
 
+  environment.variables.HOMEBREW_UPGRADE_GREEDY_CASKS = "microsoft-outlook microsoft-teams";
+
   # Remove Determinate before activation; nix-darwin then manages upstream Nix.
   nix.enable = true;
   nix.settings.experimental-features = "nix-command flakes";
