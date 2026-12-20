@@ -30,25 +30,48 @@ The separately authorized temporary OpenSSH access is described below.
 
 ## Temporary Inigo access
 
-`cantonica.temporaryInigoAccess.enable` enables an unprivileged `inigo` account
+`cantonica.temporaryInigoAccess.enable` enables a temporary `inigo` account
 for the current setup session. Only Inigo's temporary public key is accepted,
 only from its current Tailscale address, 100.69.193.7. The key expires for new
-logins at 2026-12-21 21:52:20 UTC. Existing sessions are not killed by key expiry;
+logins at 2026-12-23 05:00:00 UTC. Existing sessions are not killed by key expiry;
 do not use persistent SSH connection multiplexing for this access.
 
 TCP port 22 is opened only on tailscale0, not on Wi-Fi/LAN. Password and root
 logins and SSH forwarding are disabled. Only the root-managed authorized-key
 file is trusted; keys placed in the account's home are ignored. The account
-has no sudo privileges. Its systemd-journal membership permits reading system
-service logs, so diagnostic commands must avoid printing credentials.
+has no wheel membership or general-purpose sudo rule. Its systemd-journal
+membership permits reading system service logs, so diagnostics must avoid
+printing credentials.
 This does not grant administrator SSH login; that requires a separately
 authorized public key and policy.
 
+The user additionally authorized temporary system switching through:
+
+```sh
+sudo /run/current-system/sw/bin/cantonica-switch
+```
+
+The helper accepts no arguments and switches only
+`github:gnomesoup/nix-config/main#cantonica`, with lock-file writes disabled
+and conservative build parallelism. An absolute-path UTC clock check rejects
+new invocations at or after 2026-12-23 05:00:00 UTC, including from an SSH session
+that stayed open. Already-running rebuilds are not stopped at the deadline.
+No general sudo shell, arbitrary flake, or caller-selected command is allowed.
+The clock and rebuild run through an absolute-path `env -i`, with only explicit
+environment values. Rebuild uses a fixed Nix-store dependency PATH; caller PATH,
+Nix overrides, and check-skipping environment flags are not inherited.
+
+System switching still executes the repository's configuration as root and is
+therefore root-equivalent authority, not a read-only permission. Only explicitly
+authorized changes may be published or activated. The helper fetches committed
+main, not an unreviewed local checkout. The Surface administrator must apply this
+permission once locally before Inigo can use it remotely.
+
 For early revocation, set `cantonica.temporaryInigoAccess.enable = false`, rebuild,
 and have the administrator run `sudo loginctl terminate-user inigo` to end any
-existing sessions. Disabling removes the managed key, SSH service, and firewall
-opening on activation. With mutable users the local account/home may remain;
-delete those separately only if explicitly desired. Update the active-access
+existing sessions. Disabling removes the managed key, SSH service, sudo rule,
+switch helper, and firewall opening on activation. With mutable users the local
+account/home may remain; delete those only if explicitly desired. Update the active-access
 assertions in check.nix when retiring the temporary access.
 
 ## Target appliance
