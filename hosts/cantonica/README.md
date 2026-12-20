@@ -14,8 +14,8 @@ Tailscale is enabled, with interactive enrollment required on the Surface.
 Surface touch support, the kiosk, Wardrowbe, and backups are not yet configured.
 
 The timezone defaults to America/New_York; confirm it during deployment.
-No general-purpose Home Manager profile is imported, and no SSH server is
-opened. Existing NetworkManager connection profiles remain on the device;
+No general-purpose Home Manager profile is imported. Temporary SSH access is
+restricted as documented below. Existing NetworkManager profiles remain on-device;
 Wi-Fi passwords do not belong in Git or the Nix store.
 
 ## Tailscale enrollment
@@ -25,9 +25,31 @@ Open the displayed enrollment URL on another device and sign in to the intended
 tailnet. Do not send authentication keys or enrollment links into chat or Git.
 Verify with `tailscale status` and `tailscale ip -4` on the Surface.
 
-This enables network membership only. It does not enable OpenSSH, Tailscale SSH,
-subnet routing, an exit node, or direct shell access for Inigo. Those require
-separate authorization and access configuration.
+Tailscale itself does not enable Tailscale SSH, subnet routing, or an exit node.
+The separately authorized temporary OpenSSH access is described below.
+
+## Temporary Inigo access
+
+`cantonica.temporaryInigoAccess.enable` enables an unprivileged `inigo` account
+for the current setup session. Only Inigo's temporary public key is accepted,
+only from its current Tailscale address, 100.69.193.7. The key expires for new
+logins at 2026-12-21 21:52:20 UTC. Existing sessions are not killed by key expiry;
+do not use persistent SSH connection multiplexing for this access.
+
+TCP port 22 is opened only on tailscale0, not on Wi-Fi/LAN. Password and root
+logins and SSH forwarding are disabled. Only the root-managed authorized-key
+file is trusted; keys placed in the account's home are ignored. The account
+has no sudo privileges. Its systemd-journal membership permits reading system
+service logs, so diagnostic commands must avoid printing credentials.
+This does not grant administrator SSH login; that requires a separately
+authorized public key and policy.
+
+For early revocation, set `cantonica.temporaryInigoAccess.enable = false`, rebuild,
+and have the administrator run `sudo loginctl terminate-user inigo` to end any
+existing sessions. Disabling removes the managed key, SSH service, and firewall
+opening on activation. With mutable users the local account/home may remain;
+delete those separately only if explicitly desired. Update the active-access
+assertions in check.nix when retiring the temporary access.
 
 ## Target appliance
 

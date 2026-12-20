@@ -1,7 +1,10 @@
 { pkgs, ... }:
 
 {
-  imports = [ ./hardware-configuration.nix ];
+  imports = [
+    ./hardware-configuration.nix
+    ./temporary-ssh.nix
+  ];
 
   boot.loader.systemd-boot = {
     enable = true;
@@ -51,6 +54,7 @@
 
   # Enroll interactively with `sudo tailscale up`; keep auth keys out of Git.
   services.tailscale.enable = true;
+  cantonica.temporaryInigoAccess.enable = true;
 
   zramSwap = {
     enable = true;

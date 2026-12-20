@@ -25,7 +25,25 @@ assert cantonica.users.users.mpfammatter.initialHashedPassword == null;
 assert cantonica.zramSwap.enable;
 assert cantonica.zramSwap.memoryPercent == 50;
 assert !cantonica.services.xserver.enable;
-assert !cantonica.services.openssh.enable;
+assert cantonica.services.openssh.enable;
+assert !cantonica.services.openssh.openFirewall;
+assert !cantonica.services.openssh.authorizedKeysInHomedir;
+assert cantonica.services.openssh.authorizedKeysFiles == [ "/etc/ssh/authorized_keys.d/%u" ];
+assert cantonica.services.openssh.settings.AllowUsers == [ "inigo" ];
+assert cantonica.services.openssh.settings.AuthenticationMethods == "publickey";
+assert cantonica.networking.firewall.enable;
+assert cantonica.services.openssh.settings.PermitRootLogin == "no";
+assert !cantonica.services.openssh.settings.PasswordAuthentication;
+assert !cantonica.services.openssh.settings.KbdInteractiveAuthentication;
+assert cantonica.services.openssh.settings.DisableForwarding;
+assert builtins.elem 22 cantonica.networking.firewall.interfaces.tailscale0.allowedTCPPorts;
+assert !(builtins.elem 22 cantonica.networking.firewall.allowedTCPPorts);
+assert cantonica.users.users.inigo.extraGroups == [ "systemd-journal" ];
+assert !(builtins.elem "wheel" cantonica.users.users.inigo.extraGroups);
+assert builtins.length cantonica.users.users.inigo.openssh.authorizedKeys.keys == 1;
+assert pkgs.lib.hasPrefix "restrict,from=\"100.69.193.7\",expiry-time=\"20261221215220Z\" " (
+  builtins.head cantonica.users.users.inigo.openssh.authorizedKeys.keys
+);
 assert builtins.elem "flakes" cantonica.nix.settings.experimental-features;
 assert builtins.elem "nix-command" cantonica.nix.settings.experimental-features;
 assert builtins.elem pkgs.git cantonica.environment.systemPackages;
