@@ -1,0 +1,59 @@
+{ pkgs, ... }:
+
+{
+  imports = [ ./hardware-configuration.nix ];
+
+  boot.loader.systemd-boot = {
+    enable = true;
+    configurationLimit = 5;
+  };
+  boot.loader.efi.canTouchEfiVariables = true;
+
+  nix.settings = {
+    experimental-features = [
+      "nix-command"
+      "flakes"
+    ];
+    # Leave headroom for interactive use on the 4 GB Surface.
+    max-jobs = 1;
+    cores = 2;
+  };
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 14d";
+  };
+  nixpkgs.config.allowUnfree = true;
+
+  networking.hostName = "cantonica";
+  networking.networkmanager.enable = true;
+
+  time.timeZone = "America/New_York";
+  i18n.defaultLocale = "en_US.UTF-8";
+
+  # Retain the installer-created password and existing NetworkManager profiles.
+  # Do not import the general desktop Home Manager profile on this appliance.
+  users.mutableUsers = true;
+  users.users.mpfammatter = {
+    isNormalUser = true;
+    extraGroups = [
+      "wheel"
+      "networkmanager"
+    ];
+  };
+
+  environment.systemPackages = with pkgs; [
+    curl
+    git
+    htop
+    vim
+  ];
+
+  zramSwap = {
+    enable = true;
+    memoryPercent = 50;
+  };
+
+  # This is the console bootstrap; kiosk and application services follow later.
+  system.stateVersion = "26.11";
+}

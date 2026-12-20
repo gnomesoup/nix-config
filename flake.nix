@@ -159,6 +159,11 @@
           pkgs = mkPkgs "x86_64-linux";
         in
         {
+          cantonica-base = import ./hosts/cantonica/check.nix {
+            inherit pkgs;
+            cantonica = self.nixosConfigurations.cantonica.config;
+          };
+
           sops-access = import ./hosts/modules/sops-access-check.nix {
             inherit pkgs;
             ferrix = self.nixosConfigurations.ferrix.config;
@@ -373,6 +378,11 @@
       # Build nixos flake using:
       # $ nixos-rebuild build --flake .#<ComputerName>
       nixosConfigurations = {
+        "cantonica" = nixpkgs.lib.nixosSystem {
+          system = "x86_64-linux";
+          modules = [ ./hosts/cantonica ];
+        };
+
         "hoth" = nixpkgs.lib.nixosSystem {
           system = "x86_64-linux";
           modules = [
