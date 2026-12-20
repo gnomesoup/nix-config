@@ -12,6 +12,7 @@ assert builtins.any (
   swap: swap.device == "/dev/disk/by-uuid/fab2330e-61fa-4e55-a583-757d99a14d9d"
 ) cantonica.swapDevices;
 assert cantonica.networking.networkmanager.enable;
+assert cantonica.services.tailscale.enable;
 assert cantonica.users.users.mpfammatter.isNormalUser;
 assert builtins.elem "wheel" cantonica.users.users.mpfammatter.extraGroups;
 assert builtins.elem "networkmanager" cantonica.users.users.mpfammatter.extraGroups;

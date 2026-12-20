@@ -10,12 +10,24 @@ This host is a console bootstrap, not yet the graphical wardrobe appliance.
 It retains systemd-boot, EFI variable access, NetworkManager, the existing
 administrator account/password, and the photographed filesystem identifiers.
 It adds Git, diagnostic tools, compressed swap, and conservative build limits.
+Tailscale is enabled, with interactive enrollment required on the Surface.
 Surface touch support, the kiosk, Wardrowbe, and backups are not yet configured.
 
 The timezone defaults to America/New_York; confirm it during deployment.
 No general-purpose Home Manager profile is imported, and no SSH server is
 opened. Existing NetworkManager connection profiles remain on the device;
 Wi-Fi passwords do not belong in Git or the Nix store.
+
+## Tailscale enrollment
+
+After applying this host configuration, run `sudo tailscale up` on the Surface.
+Open the displayed enrollment URL on another device and sign in to the intended
+tailnet. Do not send authentication keys or enrollment links into chat or Git.
+Verify with `tailscale status` and `tailscale ip -4` on the Surface.
+
+This enables network membership only. It does not enable OpenSSH, Tailscale SSH,
+subnet routing, an exit node, or direct shell access for Inigo. Those require
+separate authorization and access configuration.
 
 ## Target appliance
 

@@ -49,6 +49,9 @@
     vim
   ];
 
+  # Enroll interactively with `sudo tailscale up`; keep auth keys out of Git.
+  services.tailscale.enable = true;
+
   zramSwap = {
     enable = true;
     memoryPercent = 50;
