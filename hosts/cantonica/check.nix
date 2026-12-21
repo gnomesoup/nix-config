@@ -25,6 +25,24 @@ assert cantonica.users.users.mpfammatter.initialHashedPassword == null;
 assert cantonica.zramSwap.enable;
 assert cantonica.zramSwap.memoryPercent == 50;
 assert !cantonica.services.xserver.enable;
+assert cantonica.services.greetd.enable;
+assert cantonica.services.greetd.settings.initial_session.user == "kiosk";
+assert builtins.hasAttr (cantonica.services.greetd.settings.default_session.service
+  or "greetd-greeter"
+) cantonica.security.pam.services;
+assert cantonica.services.greetd.settings.default_session.service == "greetd";
+assert cantonica.programs.sway.enable;
+assert cantonica.programs.chromium.enable;
+assert cantonica.programs.chromium.extraOpts.PasswordManagerEnabled == false;
+assert cantonica.programs.chromium.extraOpts.BrowserSignin == 0;
+assert cantonica.programs.chromium.extraOpts.SyncDisabled;
+assert !cantonica.programs.sway.xwayland.enable;
+assert cantonica.users.users.kiosk.isNormalUser;
+assert !(builtins.elem "wheel" cantonica.users.users.kiosk.extraGroups);
+assert !(builtins.elem "networkmanager" cantonica.users.users.kiosk.extraGroups);
+assert cantonica.systemd.user.services.cantonica-browser.unitConfig.ConditionUser == "kiosk";
+assert cantonica.systemd.user.services.cantonica-browser.serviceConfig.Restart == "always";
+assert cantonica.systemd.user.services.cantonica-wifi.serviceConfig.Restart == "always";
 assert cantonica.services.openssh.enable;
 assert !cantonica.services.openssh.openFirewall;
 assert !cantonica.services.openssh.authorizedKeysInHomedir;
@@ -63,9 +81,17 @@ assert builtins.elem pkgs.git cantonica.environment.systemPackages;
 
 pkgs.runCommand "cantonica-base-check"
   {
+    nativeBuildInputs = [
+      pkgs.nodejs
+      pkgs.python3
+    ];
+    POLKIT_RULES = pkgs.writeText "cantonica-polkit-test-rules.js" cantonica.security.polkit.extraConfig;
+    SWAY_CONFIG = cantonica.environment.etc."cantonica/sway.conf".source;
     temporarySwitchCheck = import ./temporary-switch-check.nix { inherit pkgs; };
   }
   ''
     test -e "$temporarySwitchCheck"
+    node ${./kiosk/polkit_test.js}
+    python ${./kiosk/session_test.py} -v
     touch $out
   ''

@@ -3,6 +3,7 @@
 {
   imports = [
     ./hardware-configuration.nix
+    ./kiosk.nix
     ./temporary-ssh.nix
   ];
 
@@ -61,6 +62,6 @@
     memoryPercent = 50;
   };
 
-  # This is the console bootstrap; kiosk and application services follow later.
+  # Preserve the installer version when evolving the kiosk configuration.
   system.stateVersion = "26.11";
 }

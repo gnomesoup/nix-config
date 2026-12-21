@@ -6,17 +6,54 @@ installer. The installed system state version is 26.11.
 
 ## Current stage
 
-This host is a console bootstrap, not yet the graphical wardrobe appliance.
+The live Surface has the console bootstrap. The next configuration declares the
+graphical kiosk shell; it must be built, reviewed, and activated before claiming
+the Surface is running it. Wardrowbe itself remains a later deployment stage.
 It retains systemd-boot, EFI variable access, NetworkManager, the existing
 administrator account/password, and the photographed filesystem identifiers.
 It adds Git, diagnostic tools, compressed swap, and conservative build limits.
 Tailscale is enabled, with interactive enrollment required on the Surface.
-Surface touch support, the kiosk, Wardrowbe, and backups are not yet configured.
+Surface touch support, Wardrowbe, and backups are not yet configured.
 
 The timezone defaults to America/New_York; confirm it during deployment.
 No general-purpose Home Manager profile is imported. Temporary SSH access is
 restricted as documented below. Existing NetworkManager profiles remain on-device;
 Wi-Fi passwords do not belong in Git or the Nix store.
+
+## Kiosk shell
+
+The declared kiosk uses greetd autologin into Sway as the password-locked
+`kiosk` account. That account has no sudo, wheel, or networkmanager membership.
+It starts Chromium in app mode with a persistent profile, an always-visible
+64-pixel device bar, and wvkbd. There is no browser address bar or desktop shell.
+The built-in screen accurately labels Wardrowbe and AI as not configured.
+
+The top bar opens Wi-Fi recovery and toggles the keyboard. Ctrl+Alt+W and
+Ctrl+Alt+K provide physical-keyboard equivalents; Ctrl+Alt+R restarts the browser.
+The browser, bar, keyboard, and Wi-Fi watcher are supervised user services
+restricted to the kiosk account. The compositor session restarts after exit.
+The internal display uses scale 2; automatic rotation is not enabled initially.
+The Wi-Fi dialog stays above the 300-pixel keyboard at the Surface's 1368x912
+logical resolution. Chromium password saving, browser sign-in, and sync are
+disabled by managed policy; its private profile remains persistent for later
+application sessions. App mode is presentation, not a general browser sandbox.
+The startup hook retries transient environment/target failures while its
+compositor remains alive; it does not restart services for a dead display.
+The fallback session explicitly reuses the existing greetd PAM service so a
+same-boot daemon restart does not select the absent greetd-greeter policy.
+
+Kiosk configuration changes are declarative. The compositor reads
+`/etc/cantonica/sway.conf`, and a user unit reloads it when the source changes.
+The local active kiosk session can scan, activate connections, change Wi-Fi radio
+state, and create its own saved profiles through Polkit. It cannot modify system
+profiles, global DNS, the hostname, or disable networking globally. No HTTP
+control server or new network-facing management endpoint is added.
+
+Activation starts a graphical session on tty1 and may replace the existing
+console login there. The administrator can reach a separate console with
+Ctrl+Alt+F2; existing Tailscale/temporary SSH access stays available. Test actual
+touch input separately; success under headless Wayland does not prove the
+Surface touchscreen driver works.
 
 ## Tailscale enrollment
 
@@ -48,9 +85,10 @@ authorized public key and policy.
 The user additionally authorized temporary system switching through:
 
 ```sh
-sudo /run/current-system/sw/bin/cantonica-switch
+sudo "$(readlink -f /run/current-system/sw/bin/cantonica-switch)"
 ```
 
+Resolve the helper to its Nix-store path to match the exact sudoers rule.
 The helper accepts no arguments and switches only
 `github:gnomesoup/nix-config/main#cantonica`, with lock-file writes disabled
 and conservative build parallelism. An absolute-path UTC clock check rejects
@@ -71,8 +109,8 @@ For early revocation, set `cantonica.temporaryInigoAccess.enable = false`, rebui
 and have the administrator run `sudo loginctl terminate-user inigo` to end any
 existing sessions. Disabling removes the managed key, SSH service, sudo rule,
 switch helper, and firewall opening on activation. With mutable users the local
-account/home may remain; delete those only if explicitly desired. Update the active-access
-assertions in check.nix when retiring the temporary access.
+account/home may remain; delete those only if explicitly desired. Update the
+active-access assertions in check.nix when retiring the temporary access.
 
 ## Target appliance
 
@@ -85,7 +123,7 @@ assertions in check.nix when retiring the temporary access.
 
 ## Wi-Fi recovery interface
 
-Requested behavior, not implemented by the console bootstrap:
+Implemented by the declared kiosk, pending activation on the console bootstrap:
 
 - Let NetworkManager try saved connections during startup, with a grace period
   before showing a connection dialog.
@@ -108,6 +146,12 @@ Test saved-network startup, missing network, wrong password, successful reconnec
 network loss, manual selection, cancellation, and remote AI failure. Verify every
 operation can be completed by touch without a Type Cover.
 
+The isolated package tests and headless rendering do not establish that logind
+marks the real user-service process as active/local for Polkit. Verify this on
+the Surface before declaring Wi-Fi connection setup complete.
+Repeat that check after restarting greetd: its fallback session uses the greeter
+session class rather than the initial autologin's user class.
+
 ## Validation
 
 New files are untracked until explicitly committed. Use the path flake reference
@@ -118,6 +162,35 @@ nix build path:$PWD#checks.x86_64-linux.cantonica-base --no-link
 nix build path:$PWD#nixosConfigurations.cantonica.config.system.build.toplevel \
   --no-link
 ```
+
+The base check includes the actual generated NetworkManager policy and startup
+hook retry tests. The Wi-Fi package runs policy, GI, async, GTK, and installed
+wrapper tests. To render the built clients in an isolated headless Wayland
+session, without touching this host's seat or Wi-Fi, run from the repo root:
+
+```sh
+nix eval --impure --json --expr '
+  let f = builtins.getFlake ("path:" + toString ./.);
+  in import ./hosts/cantonica/kiosk/smoke-paths.nix {
+    cantonica = f.nixosConfigurations.cantonica;
+  }' > "$TMPDIR/cantonica-kiosk-paths.json"
+python3 -c '
+import json, subprocess, sys
+p = json.load(open(sys.argv[1]))
+command = [p["dbus"] + "/bin/dbus-run-session",
+           "--config-file=" + p["dbus"] + "/share/dbus-1/session.conf", "--",
+           p["python"] + "/bin/python",
+           "hosts/cantonica/kiosk/wayland_smoke.py", sys.argv[1]]
+raise SystemExit(subprocess.run(command).returncode)
+' "$TMPDIR/cantonica-kiosk-paths.json"
+```
+
+Screenshots and failure diagnostics are retained under TMPDIR, which must be
+set to the agent's scratch directory. The test verifies the intended native
+window IDs, Home destination against an unrelated Chromium app, single-instance
+Wi-Fi reopening, and dialog bounds above the keyboard. It does not run greetd
+or a real systemd-user session; hardware activation and touch typing remain
+separate acceptance tests.
 
 Build success is not activation. Before the first switch, compare the filesystem
 UUIDs in this repository with the installed hardware configuration directly.

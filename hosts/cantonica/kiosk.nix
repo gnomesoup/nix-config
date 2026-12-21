@@ -1,0 +1,245 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+
+let
+  wifi = pkgs.callPackage ./wifi/package.nix { };
+  startPage = ./kiosk/start.html;
+  browser = pkgs.writeShellScript "cantonica-browser" ''
+    set -euo pipefail
+    exec ${pkgs.chromium}/bin/chromium \
+      --ozone-platform=wayland --enable-wayland-ime \
+      --no-first-run --no-default-browser-check \
+      --disable-session-crashed-bubble --password-store=basic \
+      --class=cantonica-browser \
+      --user-data-dir="$HOME/.local/share/cantonica/chromium" \
+      --app=file://${startPage}
+  '';
+  keyboardControl = pkgs.writeShellScriptBin "cantonica-keyboard" ''
+    set -euo pipefail
+    case "''${1:-toggle}" in
+      toggle) signal=RTMIN ;;
+      show) signal=USR2 ;;
+      hide) signal=USR1 ;;
+      *) exit 64 ;;
+    esac
+    ${pkgs.procps}/bin/pkill -"$signal" -x wvkbd-mobintl || true
+  '';
+  homeControl = pkgs.writeShellScript "cantonica-home" ''
+    exec ${config.programs.sway.package}/bin/swaymsg '[con_mark="wardrobe"] focus'
+  '';
+  barConfig = pkgs.writeText "cantonica-waybar.json" (
+    builtins.toJSON {
+      layer = "top";
+      position = "top";
+      height = 64;
+      exclusive = true;
+      "modules-left" = [ "custom/home" ];
+      "modules-center" = [ "clock" ];
+      "modules-right" = [
+        "custom/wifi"
+        "custom/keyboard"
+        "battery"
+      ];
+      "custom/home" = {
+        format = "CANTONICA";
+        tooltip = false;
+        "on-click" = "${homeControl}";
+      };
+      clock = {
+        format = "{:%a · %H:%M}";
+        tooltip = false;
+      };
+      "custom/wifi" = {
+        format = "Wi-Fi";
+        tooltip = false;
+        "on-click" = "${wifi}/bin/cantonica-wifi";
+      };
+      "custom/keyboard" = {
+        format = "Keyboard";
+        tooltip = false;
+        "on-click" = "${keyboardControl}/bin/cantonica-keyboard";
+      };
+      battery = {
+        format = "{capacity}%";
+        "format-charging" = "{capacity}% +";
+        states = {
+          critical = 15;
+        };
+        tooltip = false;
+      };
+    }
+  );
+  startServices = pkgs.writeShellScript "cantonica-start-session-services" ''
+    set -euo pipefail
+    while ${config.programs.sway.package}/bin/swaymsg -t get_version >/dev/null; do
+      if ${pkgs.dbus}/bin/dbus-update-activation-environment --systemd \
+          WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP DBUS_SESSION_BUS_ADDRESS &&
+        ${pkgs.systemd}/bin/systemctl --user import-environment \
+          WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP DBUS_SESSION_BUS_ADDRESS &&
+        ${pkgs.systemd}/bin/systemctl --user start \
+          graphical-session.target sway-session.target cantonica-kiosk.target; then
+        exit 0
+      fi
+      ${pkgs.coreutils}/bin/sleep 3
+    done
+    exit 1
+  '';
+  swayConfig = pkgs.writeText "cantonica-sway.conf" ''
+    output * bg #f5f1e9 solid_color
+    output eDP-1 scale 2
+    default_border none
+    default_floating_border none
+    focus_follows_mouse no
+    mouse_warping none
+    workspace_auto_back_and_forth no
+    seat * hide_cursor 4000
+    input type:keyboard xkb_layout us
+    input type:touchpad tap enabled
+    input type:touchpad natural_scroll enabled
+    for_window [app_id="^chrome-" title="^Cantonica · Wardrobe$"] mark --add wardrobe, border none
+    # Keep the complete chooser above the 300px keyboard at the Surface's
+    # 1368x912 logical resolution. Floating windows do not reflow automatically.
+    for_window [app_id="com.mmjo.cantonica.wifi"] floating enable, resize set width 86 ppt height 500 px, move position 7 ppt 12 px
+    bindsym Ctrl+Mod1+w exec ${wifi}/bin/cantonica-wifi
+    bindsym Ctrl+Mod1+k exec ${keyboardControl}/bin/cantonica-keyboard
+    bindsym Ctrl+Mod1+r exec ${pkgs.systemd}/bin/systemctl --user restart cantonica-browser.service
+    exec ${startServices}
+  '';
+  session = pkgs.writeShellScript "cantonica-kiosk-session" ''
+    set -uo pipefail
+    export XDG_CURRENT_DESKTOP=sway
+    export XDG_SESSION_TYPE=wayland
+    export GTK_THEME=Adwaita
+    while true; do
+      ${config.programs.sway.package}/bin/sway --config /etc/cantonica/sway.conf
+      ${pkgs.systemd}/bin/systemctl --user stop \
+        cantonica-kiosk.target sway-session.target graphical-session.target || true
+      ${pkgs.coreutils}/bin/sleep 3
+    done
+  '';
+  mkService = description: command: {
+    inherit description;
+    wantedBy = [ "cantonica-kiosk.target" ];
+    partOf = [ "cantonica-kiosk.target" ];
+    unitConfig.ConditionUser = "kiosk";
+    serviceConfig = {
+      ExecStart = command;
+      Restart = "always";
+      RestartSec = 3;
+      UMask = "0077";
+    };
+    environment = {
+      GDK_BACKEND = "wayland";
+      GTK_THEME = "Adwaita";
+    };
+  };
+in
+{
+  programs.chromium = {
+    enable = true;
+    extraOpts = {
+      PasswordManagerEnabled = false;
+      BrowserSignin = 0;
+      SyncDisabled = true;
+    };
+  };
+  programs.sway = {
+    enable = true;
+    wrapperFeatures.gtk = true;
+    xwayland.enable = false;
+    extraPackages = [ ];
+  };
+  services.dbus.enable = true;
+  hardware.graphics.enable = true;
+  services.greetd = {
+    enable = true;
+    restart = true;
+    settings = {
+      initial_session = {
+        command = "${session}";
+        user = "kiosk";
+      };
+      default_session = {
+        command = "${session}";
+        user = "kiosk";
+        # greetd uses this fallback after an in-boot daemon restart. The
+        # upstream greetd-greeter default has no PAM policy on this host.
+        service = "greetd";
+      };
+    };
+  };
+  systemd.services.greetd.serviceConfig = {
+    Restart = lib.mkForce "always";
+    RestartSec = 3;
+  };
+
+  users.groups.kiosk = { };
+  users.users.kiosk = {
+    isNormalUser = true;
+    description = "Cantonica wardrobe kiosk";
+    group = "kiosk";
+    home = "/home/kiosk";
+    createHome = true;
+    hashedPassword = "!";
+  };
+  fonts.packages = [
+    pkgs.dejavu_fonts
+    pkgs.liberation_ttf
+  ];
+  environment.systemPackages = [
+    wifi
+    keyboardControl
+    pkgs.grim
+  ];
+  environment.etc."cantonica/sway.conf".source = swayConfig;
+  environment.etc."cantonica/waybar.json".source = barConfig;
+  environment.etc."cantonica/waybar.css".source = ./kiosk/waybar.css;
+
+  security.polkit.enable = true;
+  security.polkit.extraConfig = ''
+    polkit.addRule(function(action, subject) {
+      if (subject.user !== "kiosk" ||
+          action.id.indexOf("org.freedesktop.NetworkManager.") !== 0) {
+        return;
+      }
+      var allowed = [
+        "org.freedesktop.NetworkManager.wifi.scan",
+        "org.freedesktop.NetworkManager.network-control",
+        "org.freedesktop.NetworkManager.settings.modify.own",
+        "org.freedesktop.NetworkManager.enable-disable-wifi"
+      ];
+      if (subject.local && subject.active && allowed.indexOf(action.id) !== -1) {
+        return polkit.Result.YES;
+      }
+      return polkit.Result.NO;
+    });
+  '';
+
+  systemd.user.targets.cantonica-kiosk = {
+    description = "Cantonica kiosk applications";
+    partOf = [ "sway-session.target" ];
+    unitConfig.ConditionUser = "kiosk";
+  };
+  systemd.user.services = {
+    cantonica-browser = mkService "Cantonica wardrobe browser" "${browser}";
+    cantonica-bar = mkService "Cantonica persistent device controls" "${pkgs.waybar}/bin/waybar --config ${barConfig} --style ${./kiosk/waybar.css}";
+    cantonica-keyboard = mkService "Cantonica on-screen keyboard" "${pkgs.wvkbd}/bin/wvkbd-mobintl --hidden --auto -H 300 -L 300 --fn 'DejaVu Sans 20' --bg f5f1e9 --fg e8e8dd --text 272b27 --fg-sp d9dfcf --press 8d9b80";
+    cantonica-wifi = mkService "Cantonica Wi-Fi recovery watcher" "${wifi}/bin/cantonica-wifi --watch";
+    cantonica-reload = {
+      description = "Reload the declared Cantonica compositor configuration";
+      wantedBy = [ "cantonica-kiosk.target" ];
+      partOf = [ "cantonica-kiosk.target" ];
+      unitConfig.ConditionUser = "kiosk";
+      restartTriggers = [ swayConfig ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = "${config.programs.sway.package}/bin/swaymsg reload";
+      };
+    };
+  };
+}
