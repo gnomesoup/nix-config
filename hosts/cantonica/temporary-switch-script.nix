@@ -27,7 +27,7 @@
 
   exec ${envCommand} -i HOME=/root USER=root LOGNAME=root LC_ALL=C \
     PATH='${safePath}' NIX_CONFIG='experimental-features = nix-command flakes' \
-    ${rebuildCommand} switch --no-reexec \
+    ${rebuildCommand} switch --no-reexec --refresh \
     --flake github:gnomesoup/nix-config/main#cantonica \
     --no-write-lock-file --max-jobs 1 --cores 2
 ''

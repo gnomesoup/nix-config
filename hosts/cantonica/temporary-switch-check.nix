@@ -32,7 +32,7 @@ let
 in
 pkgs.runCommand "cantonica-temporary-switch-check" { } ''
   ${active} > actual
-  printf '%s\n' switch --no-reexec \
+  printf '%s\n' switch --no-reexec --refresh \
     --flake github:gnomesoup/nix-config/main#cantonica \
     --no-write-lock-file --max-jobs 1 --cores 2 > expected
   cmp actual expected

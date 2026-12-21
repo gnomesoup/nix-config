@@ -118,7 +118,13 @@ sudo "$(readlink -f /run/current-system/sw/bin/cantonica-switch)"
 Resolve the helper to its Nix-store path to match the exact sudoers rule.
 The helper accepts no arguments and switches only
 `github:gnomesoup/nix-config/main#cantonica`, with lock-file writes disabled
-and conservative build parallelism. An absolute-path UTC clock check rejects
+and conservative build parallelism. It refreshes the mutable GitHub `main`
+reference on every invocation so root's cached revision cannot silently deploy
+old code. An already-installed helper without `--refresh` needs a one-time
+administrator cache refresh (`sudo -H nix flake metadata --refresh
+github:gnomesoup/nix-config/main`) before it can fetch this corrected helper.
+Refreshing the unprivileged account's cache does not refresh root's cache.
+An absolute-path UTC clock check rejects
 new invocations at or after 2026-12-23 05:00:00 UTC, including from an SSH session
 that stayed open. Already-running rebuilds are not stopped at the deadline.
 No general sudo shell, arbitrary flake, or caller-selected command is allowed.
