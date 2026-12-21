@@ -103,40 +103,39 @@ do not use persistent SSH connection multiplexing for this access.
 TCP port 22 is opened only on tailscale0, not on Wi-Fi/LAN. Password and root
 logins and SSH forwarding are disabled. Only the root-managed authorized-key
 file is trusted; keys placed in the account's home are ignored. The account
-has no wheel membership or general-purpose sudo rule. Its systemd-journal
-membership permits reading system service logs, so diagnostics must avoid
-printing credentials.
-This does not grant administrator SSH login; that requires a separately
-authorized public key and policy.
+remains outside wheel. Its systemd-journal membership permits diagnostics without
+sudo; logs and commands must not expose credentials.
 
-The user additionally authorized temporary system switching through:
+The user authorized full passwordless sudo on **Cantonica only**, ending at
+2026-12-23 05:00:00 UTC. A single native sudoers rule replaces the former
+command-specific grant. It allows all commands and run-as users/groups, including
+reboots, with `NOTAFTER=20261223045959Z`: sudo's inclusive timestamp is the last
+second before the deadline. Sudo rejects new invocations after expiry even from
+an SSH session that remains connected. Existing root processes are not killed.
+Full root is administrative trust, not containment against a malicious root
+process changing the policy. Direct root SSH login remains disabled.
+
+The `cantonica-sudoers` package exposes the same parser-validated sudoers file
+used by the NixOS configuration. The administrator can bootstrap it locally,
+without waiting for the kernel build, using:
 
 ```sh
-sudo "$(readlink -f /run/current-system/sw/bin/cantonica-switch)"
+test "$(uname -n)" = cantonica &&
+sudo install -o root -g root -m 0440 -T \
+  "$(nix build --refresh --no-link --print-out-paths \
+    github:gnomesoup/nix-config/main#cantonica-sudoers)" /etc/sudoers
 ```
 
-Resolve the helper to its Nix-store path to match the exact sudoers rule.
-The helper accepts no arguments and switches only
-`github:gnomesoup/nix-config/main#cantonica`, with lock-file writes disabled
-and conservative build parallelism. It refreshes the mutable GitHub `main`
-reference on every invocation so root's cached revision cannot silently deploy
-old code. An already-installed helper without `--refresh` needs a one-time
-administrator cache refresh (`sudo -H nix flake metadata --refresh
-github:gnomesoup/nix-config/main`) before it can fetch this corrected helper.
-Refreshing the unprivileged account's cache does not refresh root's cache.
-An absolute-path UTC clock check rejects
-new invocations at or after 2026-12-23 05:00:00 UTC, including from an SSH session
-that stayed open. Already-running rebuilds are not stopped at the deadline.
-No general sudo shell, arbitrary flake, or caller-selected command is allowed.
-The clock and rebuild run through an absolute-path `env -i`, with only explicit
-environment values. Rebuild uses a fixed Nix-store dependency PATH; caller PATH,
-Nix overrides, and check-skipping environment flags are not inherited.
+This deliberately replaces the managed sudoers link with the newly generated
+policy. A subsequent authorized NixOS switch restores declarative ownership.
+Do not reboot into the old generation before that switch, since its activation
+would restore the old policy. Verify the grant remotely with `sudo -n id -u`
+before relying on it. Password entry belongs in the local sudo prompt, not chat.
 
-System switching still executes the repository's configuration as root and is
-therefore root-equivalent authority, not a read-only permission. Only explicitly
-authorized changes may be published or activated. The helper fetches committed
-main, not an unreviewed local checkout. The Surface administrator must apply this
-permission once locally before Inigo can use it remotely.
+The optional `cantonica-switch` command remains a convenience for rebuilding
+the fixed repository with `--refresh`, lock-file writes disabled, and conservative
+resource limits; it is no longer the sudo authorization boundary. Prefer an
+immutable revision when a deployment must use an exact reviewed snapshot.
 
 For early revocation, set `cantonica.temporaryInigoAccess.enable = false`, rebuild,
 and have the administrator run `sudo loginctl terminate-user inigo` to end any

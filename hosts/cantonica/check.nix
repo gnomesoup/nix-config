@@ -64,19 +64,9 @@ assert builtins.elem 22 cantonica.networking.firewall.interfaces.tailscale0.allo
 assert !(builtins.elem 22 cantonica.networking.firewall.allowedTCPPorts);
 assert cantonica.users.users.inigo.extraGroups == [ "systemd-journal" ];
 assert !(builtins.elem "wheel" cantonica.users.users.inigo.extraGroups);
-assert builtins.any (rule: builtins.elem "inigo" rule.users) cantonica.security.sudo.extraRules;
-assert builtins.all (
-  rule:
-  if builtins.elem "inigo" rule.users then
-    rule.runAs == "root"
-    && builtins.length rule.commands == 1
-    && builtins.all (
-      command:
-      command.options == [ "NOPASSWD" ] && pkgs.lib.hasSuffix ''/bin/cantonica-switch ""'' command.command
-    ) rule.commands
-  else
-    true
-) cantonica.security.sudo.extraRules;
+assert !(builtins.any (rule: builtins.elem "inigo" rule.users) cantonica.security.sudo.extraRules);
+assert pkgs.lib.hasInfix "inigo cantonica=(ALL:ALL) NOTAFTER=20261223045959Z NOPASSWD: ALL"
+  cantonica.security.sudo.extraConfig;
 assert builtins.length cantonica.users.users.inigo.openssh.authorizedKeys.keys == 1;
 assert pkgs.lib.hasPrefix "restrict,from=\"100.69.193.7\",expiry-time=\"20261223050000Z\" " (
   builtins.head cantonica.users.users.inigo.openssh.authorizedKeys.keys

@@ -34,18 +34,11 @@ in
 
   config = lib.mkIf config.cantonica.temporaryInigoAccess.enable {
     environment.systemPackages = [ switchHelper ];
-    security.sudo.extraRules = [
-      {
-        users = [ "inigo" ];
-        runAs = "root";
-        commands = [
-          {
-            command = ''${switchHelper}/bin/cantonica-switch ""'';
-            options = [ "NOPASSWD" ];
-          }
-        ];
-      }
-    ];
+    # NOTAFTER includes its timestamp: use the last second before 05:00 UTC.
+    # Native sudo policy also expires for SSH sessions that remain connected.
+    security.sudo.extraConfig = ''
+      inigo cantonica=(ALL:ALL) NOTAFTER=20261223045959Z NOPASSWD: ALL
+    '';
 
     # The private key remains only on Inigo's host. Expiry is checked by sshd
     # on new authentication; it does not terminate an already-open session.
