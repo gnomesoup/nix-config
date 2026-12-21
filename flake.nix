@@ -19,6 +19,11 @@
     sops-nix.url = "github:Mic92/sops-nix";
     sops-nix.inputs.nixpkgs.follows = "nixpkgs";
 
+    nixos-hardware = {
+      url = "github:NixOS/nixos-hardware";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     nixos-wsl = {
       url = "github:nix-community/NixOS-WSL";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -64,6 +69,7 @@
       freenet-core,
       sops-nix,
       kickstart-nixvim,
+      nixos-hardware,
       nixos-wsl,
       pi-mono,
       hermes-agent,
@@ -380,7 +386,10 @@
       nixosConfigurations = {
         "cantonica" = nixpkgs.lib.nixosSystem {
           system = "x86_64-linux";
-          modules = [ ./hosts/cantonica ];
+          modules = [
+            ./hosts/cantonica
+            nixos-hardware.nixosModules.microsoft-surface-pro-intel
+          ];
         };
 
         "hoth" = nixpkgs.lib.nixosSystem {

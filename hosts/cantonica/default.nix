@@ -13,6 +13,10 @@
   };
   boot.loader.efi.canTouchEfiVariables = true;
 
+  # Touch requires both the Surface-patched kernel and its userspace daemon.
+  hardware.microsoft-surface.kernelVersion = "longterm";
+  services.iptsd.enable = true;
+
   nix.settings = {
     experimental-features = [
       "nix-command"

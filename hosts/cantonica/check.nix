@@ -4,7 +4,12 @@ assert cantonica.networking.hostName == "cantonica";
 assert cantonica.system.stateVersion == "26.11";
 assert cantonica.nixpkgs.hostPlatform.system == "x86_64-linux";
 assert cantonica.boot.loader.systemd-boot.enable;
+assert cantonica.boot.loader.systemd-boot.configurationLimit >= 2;
 assert cantonica.boot.loader.efi.canTouchEfiVariables;
+assert cantonica.services.iptsd.enable;
+assert builtins.any (patch: patch.name == "ms-surface/0005-ipts") (
+  cantonica.boot.kernelPackages.kernel.kernelPatches
+);
 assert cantonica.fileSystems."/".device == "/dev/disk/by-uuid/721eebf7-1cb3-4e4c-a81b-e8593cddcc69";
 assert cantonica.fileSystems."/".fsType == "ext4";
 assert cantonica.fileSystems."/boot".device == "/dev/disk/by-uuid/887B-3AD8";
@@ -89,11 +94,13 @@ pkgs.runCommand "cantonica-base-check"
     POLKIT_RULES = pkgs.writeText "cantonica-polkit-test-rules.js" cantonica.security.polkit.extraConfig;
     SWAY_CONFIG = cantonica.environment.etc."cantonica/sway.conf".source;
     GRAPHICAL_SESSION_TARGET = "${cantonica.systemd.package}/example/systemd/user/graphical-session.target";
+    KERNEL_CONFIG = cantonica.boot.kernelPackages.kernel.configfile;
     temporarySwitchCheck = import ./temporary-switch-check.nix { inherit pkgs; };
   }
   ''
     test -e "$temporarySwitchCheck"
     node ${./kiosk/polkit_test.js}
     python ${./kiosk/session_test.py} -v
+    python ${./kiosk/kernel_config_test.py} -v
     touch $out
   ''

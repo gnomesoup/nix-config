@@ -12,7 +12,8 @@ It retains systemd-boot, EFI variable access, NetworkManager, the existing
 administrator account/password, and the photographed filesystem identifiers.
 It adds Git, diagnostic tools, compressed swap, and conservative build limits.
 Tailscale is enabled, with interactive enrollment required on the Surface.
-Surface touch support, Wardrowbe, and backups are not yet configured.
+Surface touch support is declared below; physical input is not yet verified.
+Wardrowbe and backups are not yet configured.
 
 The timezone defaults to America/New_York; confirm it during deployment.
 No general-purpose Home Manager profile is imported. Temporary SSH access is
@@ -20,6 +21,31 @@ restricted as documented below. Existing NetworkManager profiles remain on-devic
 Wi-Fi passwords do not belong in Git or the Nix store.
 
 ## Kiosk shell
+
+### Surface hardware
+
+Cantonica imports the pinned nixos-hardware `microsoft-surface-pro-intel` module.
+It selects the upstream Surface LTS branch and explicitly enables `iptsd`.
+The current hardware input supplies the Surface-patched 6.18.60 kernel; the
+previous stock kernel was 6.18.63. This is a hardware-support branch change, not
+an update of the existing stock kernel. Other hosts do not import this module,
+and existing flake inputs remain pinned to their previous revisions.
+
+The generated kernel configuration is checked for IPTS, HID raw access, uinput,
+MEI, NVMe, ext4, and the existing Marvell Wi-Fi driver. These checks do not prove
+the hardware works. The first full kernel build may take a long time. Locally
+built unsigned closures cannot be copied into Cantonica's Nix store by the
+restricted account; the approved rebuild helper builds the committed source on
+the Surface instead, without weakening signature verification or adding trust keys.
+
+A kernel change requires a real reboot. The systemd-boot menu retains five
+generations; choose the previous stock-kernel generation if the new kernel
+cannot boot or loses networking. Keep the Type Cover available. After reboot,
+verify the running kernel, iptsd device-triggered units, touchscreen input
+devices, finger taps, keyboard typing, Wi-Fi, and battery reporting. Do not
+infer touchscreen support merely from Type Cover touchpad detection.
+
+### Session
 
 The declared kiosk uses greetd autologin into Sway as the password-locked
 `kiosk` account. That account has no sudo, wheel, or networkmanager membership.
