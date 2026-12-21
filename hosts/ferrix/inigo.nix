@@ -168,6 +168,9 @@ in
       timezone = "America/New_York";
       display.skin = "spacemacs-dark";
 
+      # Keep approval required; use Hermes's maximum safe wait (365 days).
+      approvals.timeout = 31536000;
+
       mcp_servers.nixos = {
         command = lib.getExe mcpNixosPackage;
         args = [ ];
