@@ -6,9 +6,8 @@ installer. The installed system state version is 26.11.
 
 ## Current stage
 
-The live Surface has the console bootstrap. The next configuration declares the
-graphical kiosk shell; it must be built, reviewed, and activated before claiming
-the Surface is running it. Wardrowbe itself remains a later deployment stage.
+This configuration provides the base system and graphical kiosk shell.
+Wardrowbe itself remains a later deployment stage.
 It retains systemd-boot, EFI variable access, NetworkManager, the existing
 administrator account/password, and the photographed filesystem identifiers.
 It adds Git, diagnostic tools, compressed swap, and conservative build limits.
@@ -49,8 +48,10 @@ state, and create its own saved profiles through Polkit. It cannot modify system
 profiles, global DNS, the hostname, or disable networking globally. No HTTP
 control server or new network-facing management endpoint is added.
 
-Activation starts a graphical session on tty1 and may replace the existing
-console login there. The administrator can reach a separate console with
+On boot, the graphical session takes over tty1. When first switching from the
+console bootstrap, start the graphical target or reboot. Updates do not
+automatically restart an existing greetd session; startup-hook changes require
+an administrator to restart greetd or reboot. The administrator can reach a console with
 Ctrl+Alt+F2; existing Tailscale/temporary SSH access stays available. Test actual
 touch input separately; success under headless Wayland does not prove the
 Surface touchscreen driver works.
@@ -123,7 +124,7 @@ active-access assertions in check.nix when retiring the temporary access.
 
 ## Wi-Fi recovery interface
 
-Implemented by the declared kiosk, pending activation on the console bootstrap:
+Implemented by the declared kiosk; physical-device acceptance remains pending:
 
 - Let NetworkManager try saved connections during startup, with a grace period
   before showing a connection dialog.

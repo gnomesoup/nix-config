@@ -32,6 +32,7 @@ assert builtins.hasAttr (cantonica.services.greetd.settings.default_session.serv
 ) cantonica.security.pam.services;
 assert cantonica.services.greetd.settings.default_session.service == "greetd";
 assert cantonica.programs.sway.enable;
+assert builtins.elem "graphical-session.target" cantonica.systemd.user.targets.sway-session.bindsTo;
 assert cantonica.programs.chromium.enable;
 assert cantonica.programs.chromium.extraOpts.PasswordManagerEnabled == false;
 assert cantonica.programs.chromium.extraOpts.BrowserSignin == 0;
@@ -87,6 +88,7 @@ pkgs.runCommand "cantonica-base-check"
     ];
     POLKIT_RULES = pkgs.writeText "cantonica-polkit-test-rules.js" cantonica.security.polkit.extraConfig;
     SWAY_CONFIG = cantonica.environment.etc."cantonica/sway.conf".source;
+    GRAPHICAL_SESSION_TARGET = "${cantonica.systemd.package}/example/systemd/user/graphical-session.target";
     temporarySwitchCheck = import ./temporary-switch-check.nix { inherit pkgs; };
   }
   ''

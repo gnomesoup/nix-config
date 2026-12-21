@@ -81,7 +81,7 @@ let
         ${pkgs.systemd}/bin/systemctl --user import-environment \
           WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP DBUS_SESSION_BUS_ADDRESS &&
         ${pkgs.systemd}/bin/systemctl --user start \
-          graphical-session.target sway-session.target cantonica-kiosk.target; then
+          sway-session.target cantonica-kiosk.target; then
         exit 0
       fi
       ${pkgs.coreutils}/bin/sleep 3
