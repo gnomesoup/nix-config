@@ -144,12 +144,34 @@ tailnet. Do not send authentication keys or enrollment links into chat or Git.
 Verify with `tailscale status` and `tailscale ip -4` on the Surface.
 
 Tailscale itself does not enable Tailscale SSH, subnet routing, or an exit node.
-The separately authorized temporary OpenSSH access is described below.
+OpenSSH access is described below.
+
+## Administrator SSH access
+
+`ssh.nix` authorizes the supplied Exegol public key for `mpfammatter` permanently.
+Only the public key belongs in this configuration; the private key stays on the
+client. This authorization does not depend on Inigo's temporary-access option.
+
+From an authorized client connected to the tailnet:
+
+```sh
+ssh mpfammatter@100.123.172.42
+sudo wardrowbe-password
+```
+
+The SSH session supports an interactive terminal. Sudo uses the administrator's
+existing NixOS password; no new passwordless sudo grant is added. TCP22 is open
+only on `tailscale0`, not Wi-Fi/LAN. SSH password/root login and forwarding remain
+disabled, and only root-managed authorized-key files are used.
+
+Home Manager's `users/modules/ssh.nix` separately consumes SOPS-managed client
+host configuration. It does not authorize incoming SSH or distribute this
+client's private key; no SOPS change or private-key copy is required here.
 
 ## Temporary Inigo access
 
 `cantonica.temporaryInigoAccess.enable` enables a temporary `inigo` account
-for the current setup session. Only Inigo's temporary public key is accepted,
+for the current setup session. That account accepts only Inigo's temporary key,
 only from its current Tailscale address, 100.69.193.7. The key expires for new
 logins at 2026-12-23 05:00:00 UTC. Existing sessions are not killed by key expiry;
 do not use persistent SSH connection multiplexing for this access.
@@ -209,9 +231,10 @@ immutable revision when a deployment must use an exact reviewed snapshot.
 
 For early revocation, set `cantonica.temporaryInigoAccess.enable = false`, rebuild,
 and have the administrator run `sudo loginctl terminate-user inigo` to end any
-existing sessions. Disabling removes the managed key, SSH service, sudo rule,
-switch helper, and firewall opening on activation. With mutable users the local
-account/home may remain; delete those only if explicitly desired. Update the
+existing sessions. Disabling removes Inigo's managed key, SSH allowlist entry,
+sudo rule and switch helper. Administrator SSH and its Tailnet-only firewall
+opening remain available. With mutable users the local account/home may remain;
+delete those only if explicitly desired. Update the
 active-access assertions in check.nix when retiring the temporary access.
 
 ## Target appliance

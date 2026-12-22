@@ -59,7 +59,16 @@ assert cantonica.services.openssh.enable;
 assert !cantonica.services.openssh.openFirewall;
 assert !cantonica.services.openssh.authorizedKeysInHomedir;
 assert cantonica.services.openssh.authorizedKeysFiles == [ "/etc/ssh/authorized_keys.d/%u" ];
-assert cantonica.services.openssh.settings.AllowUsers == [ "inigo" ];
+assert
+  pkgs.lib.sort builtins.lessThan cantonica.services.openssh.settings.AllowUsers == [
+    "inigo"
+    "mpfammatter"
+  ];
+assert
+  cantonica.users.users.mpfammatter.openssh.authorizedKeys.keys == [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOu2COveGGxh3FJkx2bWG1VCK5kBPxIwOOb7G6xjcIO8 mpfammatter@exegol.local"
+  ];
+assert cantonica.services.openssh.settings.PermitTTY;
 assert cantonica.services.openssh.settings.AuthenticationMethods == "publickey";
 assert cantonica.networking.firewall.enable;
 assert cantonica.services.openssh.settings.PermitRootLogin == "no";

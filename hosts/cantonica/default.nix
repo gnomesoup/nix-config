@@ -4,6 +4,7 @@
   imports = [
     ./hardware-configuration.nix
     ./kiosk.nix
+    ./ssh.nix
     ./temporary-ssh.nix
     ./wardrowbe-auth.nix
     ./wardrowbe-core.nix

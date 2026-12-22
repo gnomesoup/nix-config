@@ -51,20 +51,6 @@ in
       ];
     };
 
-    networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 22 ];
-    services.openssh = {
-      enable = true;
-      openFirewall = false;
-      # An unrestricted key in the user's home must not bypass key expiry.
-      authorizedKeysInHomedir = false;
-      settings = {
-        AllowUsers = [ "inigo" ];
-        AuthenticationMethods = "publickey";
-        DisableForwarding = true;
-        KbdInteractiveAuthentication = false;
-        PasswordAuthentication = false;
-        PermitRootLogin = "no";
-      };
-    };
+    services.openssh.settings.AllowUsers = [ "inigo" ];
   };
 }
