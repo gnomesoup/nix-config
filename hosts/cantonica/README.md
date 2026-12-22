@@ -12,7 +12,9 @@ It retains systemd-boot, EFI variable access, NetworkManager, the existing
 administrator account/password, and the photographed filesystem identifiers.
 It adds Git, diagnostic tools, compressed swap, and conservative build limits.
 Tailscale is enabled, with interactive enrollment required on the Surface.
-Surface touch support is declared below; physical input is not yet verified.
+The Surface-patched 6.18.60 kernel is active. Finger taps and opening the Wi-Fi
+dialog have been verified on the physical touchscreen; stylus input and actual
+on-screen keyboard typing still require acceptance.
 Wardrowbe and backups are not yet configured.
 
 The timezone defaults to America/New_York; confirm it during deployment.
@@ -180,8 +182,8 @@ Implemented by the declared kiosk; physical-device acceptance remains pending:
   entry, and an on-screen keyboard.
 - Save credentials through NetworkManager on the device, not in Nix configuration.
 - Keep the prompt open on authentication failure and show a useful error.
-- Provide a cancel/offline option that returns to the local wardrobe, without
-  repeatedly reopening the dialog after dismissal.
+- Provide a top-right close control and a separate Continue offline action,
+  without repeatedly reopening the dialog after dismissal or disconnecting Wi-Fi.
 - Provide a persistent touch-accessible Wi-Fi button to reopen the chooser.
 - Close the chooser and return to Wardrowbe when a connection succeeds.
 - Distinguish disconnected Wi-Fi from internet, captive-portal, DNS, and remote

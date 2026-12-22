@@ -68,6 +68,10 @@ Closing or connecting sends SIGUSR1 to hide the keyboard.
   rows. The network list and connection form scroll independently; actions stay
   pinned below the form. Minimum-size tests cover a **900×500** logical viewport,
   suitable for a Surface with the keyboard reserving the lower area.
+- A touch-sized × in the top-right corner always closes the chooser without
+  disconnecting Wi-Fi. A separate Continue offline action appears only while
+  disconnected; it dismisses recovery without disabling the radio. Both actions
+  clear password entry, cancel pending client requests, and hide the keyboard.
 
 ## Verification
 

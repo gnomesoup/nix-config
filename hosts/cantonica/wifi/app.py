@@ -390,6 +390,8 @@ button { min-height: 48px; min-width: 64px; padding: 8px 16px;
          background: #fffdf7; color: #272b2a; border-radius: 10px;
          border: 1px solid #c7cbbf; font-size: 18px; }
 button.suggested-action { background: #3d6254; color: #ffffff; }
+button.close-control { min-width: 48px; padding: 8px; }
+button.close-control label { font-size: 28px; }
 button:disabled { color: #8b8d86; }
 entry { min-height: 48px; padding: 4px 12px; font-size: 21px;
         background: #fffdf7; color: #272b2a; border-radius: 8px; }
@@ -477,6 +479,11 @@ class Chooser(Gtk.Application):
         self.refresh_button = self.button('Refresh', lambda *_: self.backend.scan())
         header.pack_start(self.refresh_button, False, False, 0)
         header.pack_start(self.button('Keyboard', self.toggle_keyboard), False, False, 0)
+        self.close_button = self.button('×', self.dismiss)
+        self.close_button.get_style_context().add_class('close-control')
+        self.close_button.set_tooltip_text('Close Wi-Fi dialog')
+        self.close_button.get_accessible().set_name('Close Wi-Fi dialog')
+        header.pack_end(self.close_button, False, False, 0)
         outer.pack_start(header, False, False, 0)
         body = Gtk.Box(spacing=16, homogeneous=True)
         outer.pack_start(body, True, True, 0)
@@ -515,7 +522,8 @@ class Chooser(Gtk.Application):
         self.connect_button = self.button('Connect / Retry', self.connect_selected)
         self.connect_button.get_style_context().add_class('suggested-action')
         actions.pack_start(self.connect_button, True, True, 0)
-        actions.pack_start(self.button('Offline / Close', self.dismiss), True, True, 0)
+        self.offline_button = self.button('Continue offline', self.dismiss)
+        actions.pack_start(self.offline_button, True, True, 0)
         right.pack_start(actions, False, False, 0)
         self.window.show_all()
         self.render()
@@ -526,6 +534,7 @@ class Chooser(Gtk.Application):
         self.status_label.set_text(self.backend.status())
         self.refresh_button.set_sensitive(not self.backend.scanning)
         self.enable_button.set_sensitive(self.backend.enable_available())
+        self.offline_button.set_visible(self.backend is not None and not self.backend.associated())
         networks = self.backend.networks()
         key = tuple((n.key, n.path, n.strength) for n in networks)
         if key != self.render_key:
