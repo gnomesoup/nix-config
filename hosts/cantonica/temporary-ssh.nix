@@ -47,7 +47,7 @@ in
       description = "Temporary Cantonica diagnostics";
       extraGroups = [ "systemd-journal" ];
       openssh.authorizedKeys.keys = [
-        "restrict,from=\"100.69.193.7\",expiry-time=\"20261223050000Z\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMq7u2B8gMkOt9e0ke/+d7+bRA7caXLgIHyAounSA+8s inigo-cantonica-temporary"
+        (lib.removeSuffix "\n" (builtins.readFile ./temporary-ssh-key.pub))
       ];
     };
 

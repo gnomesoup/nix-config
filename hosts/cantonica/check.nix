@@ -79,12 +79,14 @@ pkgs.runCommand "cantonica-base-check"
   {
     nativeBuildInputs = [
       pkgs.nodejs
+      pkgs.openssh
       pkgs.python3
     ];
     POLKIT_RULES = pkgs.writeText "cantonica-polkit-test-rules.js" cantonica.security.polkit.extraConfig;
     SWAY_CONFIG = cantonica.environment.etc."cantonica/sway.conf".source;
     GRAPHICAL_SESSION_TARGET = "${cantonica.systemd.package}/example/systemd/user/graphical-session.target";
     KERNEL_CONFIG = cantonica.boot.kernelPackages.kernel.configfile;
+    RECOVERY_DIR = ./.;
     temporarySwitchCheck = import ./temporary-switch-check.nix { inherit pkgs; };
   }
   ''
@@ -92,5 +94,6 @@ pkgs.runCommand "cantonica-base-check"
     node ${./kiosk/polkit_test.js}
     python ${./kiosk/session_test.py} -v
     python ${./kiosk/kernel_config_test.py} -v
+    python ${./restore_ssh_test.py} -v
     touch $out
   ''

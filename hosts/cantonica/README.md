@@ -132,6 +132,22 @@ Do not reboot into the old generation before that switch, since its activation
 would restore the old policy. Verify the grant remotely with `sudo -n id -u`
 before relying on it. Password entry belongs in the local sudo prompt, not chat.
 
+If the temporary SSH key must be replaced, the local administrator can recover
+access without compiling a kernel:
+
+```sh
+cd ~/nix-config && git pull --ff-only
+sudo bash hosts/cantonica/restore-ssh.sh
+```
+
+The helper installs the same restricted public key declared by Nix, refuses
+other hosts and expired access, and prints the existing SSH host fingerprint.
+It replaces the managed key-file link without modifying its Nix store target.
+It does not change sudo or SSH daemon policy. Older built system closures still
+contain their original key; activation of one requires reapplying the helper.
+Keep the private key outside automatically pruned scratch storage until access
+ends; never put it in this repository.
+
 The optional `cantonica-switch` command remains a convenience for rebuilding
 the fixed repository with `--refresh`, lock-file writes disabled, and conservative
 resource limits; it is no longer the sudo authorization boundary. Prefer an
