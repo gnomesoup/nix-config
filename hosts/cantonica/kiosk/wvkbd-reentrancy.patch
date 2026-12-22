@@ -1,0 +1,81 @@
+Backport Marcus Ramberg's proposed wvkbd reentrancy fix (unmerged PR #126).
+https://github.com/jjsullivan5196/wvkbd/commit/8b325e03f266d0e75c005baf3d04d095e89a8bcd
+Adapted only the surrounding context to the pinned v0.21 source.
+
+--- a/main.c
++++ b/main.c
+@@ -74,6 +74,10 @@
+ static int rounding = DEFAULT_ROUNDING;
+ static bool hidden = false;
+ static bool im_auto = false;
++/* show() round-trips before assigning layer_surface, so it can be re-entered */
++static bool showing = false;
++static bool hide_pending = false;
++static bool restart_pending = false;
+ static uint32_t custom_width = 0;
+ static double width_ratio = 1.0;
+ static enum { DOCK_FULL = 0, DOCK_LEFT = 1, DOCK_RIGHT = 2 } dock_mode = DOCK_FULL;
+@@ -601,6 +605,12 @@
+     // Not what we expected, or redimension, refresh and restart
+     if (keyboard.w != w || keyboard.h != h) {
+         zwlr_layer_surface_v1_ack_configure(surface, serial);
++        // Restarting from inside show() would orphan the surface it is
++        // building, so defer to the end of show().
++        if (showing) {
++            restart_pending = true;
++            return;
++        }
+         hide();
+         show();
+         return;
+@@ -741,6 +751,13 @@
+ void
+ hide()
+ {
++    // Inside show(), layer_surface is not assigned yet, so hiding here would
++    // silently do nothing. Defer to the end of show().
++    if (showing) {
++        hide_pending = true;
++        return;
++    }
++
+     if (!layer_surface) {
+         return;
+     }
+@@ -787,15 +804,17 @@
+     wl_surface_destroy(draw_surf.surf);
+     draw_surf.attached = false;
+ 
++    restart_pending = false;
+     hidden = true;
+ }
+ 
+ void
+ show()
+ {
+-    if (layer_surface) {
++    if (layer_surface || showing) {
+         return;
+     }
++    showing = true;
+ 
+     refresh_available_dimension();
+     redimension_keyboard();
+@@ -838,6 +857,17 @@
+     zwlr_layer_surface_v1_add_listener(layer_surface, &layer_surface_listener,
+                                        NULL);
+     wl_surface_commit(draw_surf.surf);
++
++    showing = false;
++    if (hide_pending) {
++        hide_pending = false;
++        restart_pending = false;
++        hide();
++    } else if (restart_pending) {
++        restart_pending = false;
++        hide();
++        show();
++    }
+ }
+ 
+ void

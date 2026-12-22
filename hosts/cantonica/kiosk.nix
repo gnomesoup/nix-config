@@ -6,6 +6,7 @@
 }:
 
 let
+  keyboard = pkgs.callPackage ./kiosk/keyboard.nix { };
   wifi = pkgs.callPackage ./wifi/package.nix { };
   startPage = ./kiosk/start.html;
   wardrowbeEnabled = config.cantonica.wardrowbe.enable or false;
@@ -242,7 +243,7 @@ in
   systemd.user.services = {
     cantonica-browser = mkService "Cantonica wardrobe browser" "${browser}";
     cantonica-bar = mkService "Cantonica persistent device controls" "${pkgs.waybar}/bin/waybar --config ${barConfig} --style ${./kiosk/waybar.css}";
-    cantonica-keyboard = mkService "Cantonica on-screen keyboard" "${pkgs.wvkbd}/bin/wvkbd-mobintl --hidden --auto -H 300 -L 300 --fn 'DejaVu Sans 20' --bg f5f1e9 --fg e8e8dd --text 272b27 --fg-sp d9dfcf --press 8d9b80";
+    cantonica-keyboard = mkService "Cantonica on-screen keyboard" "${keyboard}/bin/wvkbd-mobintl --hidden --auto -H 300 -L 300 --fn 'DejaVu Sans 20' --bg f5f1e9 --fg e8e8dd --text 272b27 --text-sp 272b27 --fg-sp d9dfcf --press 8d9b80";
     cantonica-wifi = mkService "Cantonica Wi-Fi recovery watcher" "${wifi}/bin/cantonica-wifi --watch";
     cantonica-reload = {
       description = "Reload the declared Cantonica compositor configuration";

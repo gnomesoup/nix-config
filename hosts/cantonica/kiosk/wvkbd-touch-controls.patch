@@ -1,0 +1,43 @@
+Cantonica mobile keyboard: reset page modifiers and release forced symbol modifiers.
+Local visibility ordering: a later show request cancels a deferred hide, even
+when construction is already in progress. Keep this policy outside the canonical
+upstream reentrancy backport; pending restarts still yield to the latest hide.
+
+--- a/main.c
++++ b/main.c
+@@ -811,6 +811,8 @@
+ void
+ show()
+ {
++    // The latest visibility request wins, including reentrant activation.
++    hide_pending = false;
+     if (layer_surface || showing) {
+         return;
+     }
+
+--- a/keyboard.c
++++ b/keyboard.c
+@@ -327,6 +327,12 @@
+             }
+         }
+ 
++        // Static symbol keys synthesize modifiers outside kb->mods.
++        if (kb->last_press->type == Code && kb->last_press->code_mod) {
++            zwp_virtual_keyboard_v1_key_mods(kb->vkbd, time, kb->last_press->code_mod, WL_KEYBOARD_KEY_STATE_RELEASED);
++            zwp_virtual_keyboard_v1_modifiers(kb->vkbd, kb->mods, 0, 0, 0);
++        }
++
+         if (unlatch_shift) {
+             if (kb->debug) fprintf(stderr, "unlatch shift");
+             kb->mods ^= Shift;
+@@ -497,6 +503,10 @@
+         break;
+     case Layout:
++        // A page selection must not leave an invisible Shift/AltGr latched.
++        zwp_virtual_keyboard_v1_key_mods(kb->vkbd, time, kb->mods, WL_KEYBOARD_KEY_STATE_RELEASED);
++        kb->mods = 0;
++        zwp_virtual_keyboard_v1_modifiers(kb->vkbd, 0, 0, 0, 0);
+         // switch to the layout determined by the key
+         kbd_switch_layout(kb, k->layout, kbd_get_layer_index(kb, k->layout));
+         // reset previous layout to default/first so we don't get any weird
+         // cycles

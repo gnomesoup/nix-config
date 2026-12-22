@@ -1,5 +1,8 @@
 { pkgs, cantonica }:
 
+let
+  keyboardPackage = pkgs.callPackage ./kiosk/keyboard.nix { };
+in
 assert cantonica.networking.hostName == "cantonica";
 assert cantonica.system.stateVersion == "26.11";
 assert cantonica.nixpkgs.hostPlatform.system == "x86_64-linux";
@@ -54,6 +57,8 @@ assert !(builtins.elem "wheel" cantonica.users.users.kiosk.extraGroups);
 assert !(builtins.elem "networkmanager" cantonica.users.users.kiosk.extraGroups);
 assert cantonica.systemd.user.services.cantonica-browser.unitConfig.ConditionUser == "kiosk";
 assert cantonica.systemd.user.services.cantonica-browser.serviceConfig.Restart == "always";
+assert pkgs.lib.hasPrefix "${keyboardPackage}/bin/wvkbd-mobintl --hidden --auto "
+  cantonica.systemd.user.services.cantonica-keyboard.serviceConfig.ExecStart;
 assert cantonica.systemd.user.services.cantonica-wifi.serviceConfig.Restart == "always";
 assert cantonica.services.openssh.enable;
 assert !cantonica.services.openssh.openFirewall;
@@ -113,10 +118,12 @@ pkgs.runCommand "cantonica-base-check"
     GRAPHICAL_SESSION_TARGET = "${cantonica.systemd.package}/example/systemd/user/graphical-session.target";
     KERNEL_CONFIG = cantonica.boot.kernelPackages.kernel.configfile;
     RECOVERY_DIR = ./.;
+    inherit keyboardPackage;
     temporarySwitchCheck = import ./temporary-switch-check.nix { inherit pkgs; };
   }
   ''
     test -e "$temporarySwitchCheck"
+    test -x "$keyboardPackage/bin/wvkbd-mobintl"
     node ${./kiosk/polkit_test.js}
     python ${./kiosk/session_test.py} -v
     python ${./kiosk/browser_target_test.py} -v

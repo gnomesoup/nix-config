@@ -111,6 +111,24 @@ The top bar opens Wi-Fi recovery and toggles the keyboard. Ctrl+Alt+W and
 Ctrl+Alt+K provide physical-keyboard equivalents; Ctrl+Alt+R restarts the browser.
 The browser, bar, keyboard, and Wi-Fi watcher are supervised user services
 restricted to the kiosk account. The compositor session restarts after exit.
+The host-scoped keyboard package backports Marcus Ramberg's proposed
+[wvkbd PR #126](https://github.com/jjsullivan5196/wvkbd/pull/126), based on commit
+`8b325e03f266d0e75c005baf3d04d095e89a8bcd`. This is an unmerged upstream fix,
+not a release upgrade. It guards reentrant automatic activation and defers hide
+and resize-restart requests until construction finishes, preventing orphaned
+keyboard surfaces from stacking. The package build compiles regression fixtures
+against the actual patched lifecycle functions; the isolated Wayland smoke also
+checks repeated input focus and at most one keyboard surface. Automatic pop-up
+and the shared show/hide/toggle controls remain enabled.
+The custom English layout uses three familiar four-row pages: QWERTY letters,
+`123` numbers/punctuation, and `#+=` symbols, with `ABC` returning to letters.
+Shift, Backspace, a wide space bar and Return remain; desktop control/navigation
+keys are omitted. This is an iPhone-style layout, not Apple's keyboard software:
+there is no predictive text, autocorrect, dictation or emoji picker. A small
+local companion patch clears modifiers when changing pages and releases the
+modifiers synthesized by symbol keys. It also makes the latest visibility request
+win when focus changes during construction. The native input test checks every printed
+character key, page switching, Shift/space, Backspace/Return and no stuck keys.
 The internal display uses scale 2; automatic rotation is not enabled initially.
 The Wi-Fi dialog stays above the 300-pixel keyboard at the Surface's 1368x912
 logical resolution. Chromium password saving, browser sign-in, and sync are
