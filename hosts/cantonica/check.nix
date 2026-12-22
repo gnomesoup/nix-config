@@ -42,6 +42,12 @@ assert cantonica.programs.chromium.enable;
 assert cantonica.programs.chromium.extraOpts.PasswordManagerEnabled == false;
 assert cantonica.programs.chromium.extraOpts.BrowserSignin == 0;
 assert cantonica.programs.chromium.extraOpts.SyncDisabled;
+assert cantonica.cantonica.wardrowbe.enable;
+assert cantonica.cantonica.wardrowbe.auth.enable;
+assert cantonica.services.authelia.instances.wardrowbe.enable;
+assert cantonica.services.nginx.virtualHosts."cantonica.tailbb897.ts.net".onlySSL;
+assert !(builtins.elem 443 cantonica.networking.firewall.allowedTCPPorts);
+assert cantonica.virtualisation.oci-containers.backend == "podman";
 assert !cantonica.programs.sway.xwayland.enable;
 assert cantonica.users.users.kiosk.isNormalUser;
 assert !(builtins.elem "wheel" cantonica.users.users.kiosk.extraGroups);
@@ -80,10 +86,21 @@ pkgs.runCommand "cantonica-base-check"
     nativeBuildInputs = [
       pkgs.nodejs
       pkgs.openssh
-      pkgs.python3
+      (pkgs.python3.withPackages (ps: [
+        ps.argon2-cffi
+        ps.cryptography
+      ]))
     ];
     POLKIT_RULES = pkgs.writeText "cantonica-polkit-test-rules.js" cantonica.security.polkit.extraConfig;
     SWAY_CONFIG = cantonica.environment.etc."cantonica/sway.conf".source;
+    BROWSER_SCRIPT = cantonica.systemd.user.services.cantonica-browser.serviceConfig.ExecStart;
+    WARDROWBE_MIGRATION_SCRIPT = pkgs.writeText "wardrowbe-migration-test-script" cantonica.systemd.services.wardrowbe-migrate.script;
+    WARDROWBE_CORE_CHECK = pkgs.writeText "wardrowbe-core-policy.json" (
+      builtins.toJSON (import ./wardrowbe/core/check.nix { nixpkgs = pkgs.path; })
+    );
+    WARDROWBE_AUTH_CHECK = pkgs.writeText "wardrowbe-auth-policy.json" (
+      builtins.toJSON (import ./wardrowbe/auth/check.nix { nixpkgs = pkgs.path; })
+    );
     GRAPHICAL_SESSION_TARGET = "${cantonica.systemd.package}/example/systemd/user/graphical-session.target";
     KERNEL_CONFIG = cantonica.boot.kernelPackages.kernel.configfile;
     RECOVERY_DIR = ./.;
@@ -93,7 +110,13 @@ pkgs.runCommand "cantonica-base-check"
     test -e "$temporarySwitchCheck"
     node ${./kiosk/polkit_test.js}
     python ${./kiosk/session_test.py} -v
+    python ${./kiosk/browser_target_test.py} -v
     python ${./kiosk/kernel_config_test.py} -v
     python ${./restore_ssh_test.py} -v
+    test -s "$WARDROWBE_CORE_CHECK"
+    test -s "$WARDROWBE_AUTH_CHECK"
+    export PYTHONDONTWRITEBYTECODE=1
+    python -m unittest discover -s ${./wardrowbe/core} -p 'test_*.py' -v
+    python -m unittest discover -s ${./wardrowbe/auth} -p 'test_*.py' -v
     touch $out
   ''

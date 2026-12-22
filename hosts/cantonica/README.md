@@ -6,8 +6,9 @@ installer. The installed system state version is 26.11.
 
 ## Current stage
 
-This configuration provides the base system and graphical kiosk shell.
-Wardrowbe itself remains a later deployment stage.
+This configuration includes the base system, graphical kiosk, and Wardrowbe with
+local password authentication. Application activation and live acceptance must
+be verified separately from source evaluation and package checks.
 It retains systemd-boot, EFI variable access, NetworkManager, the existing
 administrator account/password, and the photographed filesystem identifiers.
 It adds Git, diagnostic tools, compressed swap, and conservative build limits.
@@ -15,12 +16,60 @@ Tailscale is enabled, with interactive enrollment required on the Surface.
 The Surface-patched 6.18.60 kernel is active. Finger taps and opening the Wi-Fi
 dialog have been verified on the physical touchscreen; stylus input and actual
 on-screen keyboard typing still require acceptance.
-Wardrowbe and backups are not yet configured.
+Backups are not yet configured.
 
 The timezone defaults to America/New_York; confirm it during deployment.
 No general-purpose Home Manager profile is imported. Temporary SSH access is
 restricted as documented below. Existing NetworkManager profiles remain on-device;
 Wi-Fi passwords do not belong in Git or the Nix store.
+
+## Wardrowbe
+
+The canonical browser origin is `https://cantonica.tailbb897.ts.net`. HTTPS is
+opened only on `tailscale0`, not the LAN. Cantonica maps its own canonical name
+to loopback so the local application and password login do not require internet.
+Other permitted Tailnet clients can use the same URL while Cantonica is online.
+
+Authelia supplies local password login and Nginx authenticates both frontend and
+API requests. Client identity headers are replaced; the existing shared secret
+is delivered at runtime, never embedded in the Nix store. Application Bearer
+headers remain intact. Neither automatic login nor development login is enabled.
+There is no usable default password. After deployment, set the password locally:
+
+```sh
+sudo wardrowbe-password
+```
+
+The initial username is `angela`, displayed as **Angela**. The helper prompts
+twice without echo, requires at least 12 characters, and preserves the password
+across restarts. Its technical account address is local metadata, not a real
+person's inferred email address.
+Never send the password through chat or pass it as a command-line argument.
+
+Only Angela is provisioned initially. Additional independent logins can be added
+later with `sudo wardrowbe-password --add USERNAME`; reset an existing account with
+`sudo wardrowbe-password USERNAME`. These commands prompt for passwords locally,
+preserve other users and take effect without a rebuild. The default command
+continues to target Angela. Adding a login does not share her Wardrowbe identity.
+
+The six digest-pinned Podman containers keep PostgreSQL, Redis, photos and both
+job workers local. Schema migration is gated on local DB/queue readiness. Only
+the frontend/API loopback ports are published; the authenticating HTTPS proxy is
+the network entry point. Persistent data lives under `/var/lib/wardrowbe` and
+`/var/lib/authelia-wardrowbe`; back up the databases, photos and credential state
+together before upgrades. Cached images and a valid cached TLS certificate are
+required for an offline boot. Certificate renewal is best-effort and must not
+start Nginx from inside its own bootstrap dependency.
+
+Ollama runs off-host through `https://ksp-d050.tailbb897.ts.net:8444/v1`, using
+`qwen3.5:9b` for images and text with one tagging job at a time. AI reachability
+does not gate local startup. Uploads can skip AI; enabled AI jobs can fail after
+retries if the Windows host is unavailable, rather than remaining queued forever.
+Actual upload/tagging, local password login/logout, memory use and disconnected
+reboot acceptance remain deployment checks, not conclusions from module tests.
+
+Core/auth integration details and helper tests are in
+`wardrowbe/core/README.md` and `wardrowbe/auth/README.md`.
 
 ## Kiosk shell
 
@@ -53,7 +102,10 @@ The declared kiosk uses greetd autologin into Sway as the password-locked
 `kiosk` account. That account has no sudo, wheel, or networkmanager membership.
 It starts Chromium in app mode with a persistent profile, an always-visible
 64-pixel device bar, and wvkbd. There is no browser address bar or desktop shell.
-The built-in screen accurately labels Wardrowbe and AI as not configured.
+The fallback setup screen labels Wardrowbe and AI as not configured. With the
+application enabled, Chromium waits for the local HTTPS login gateway and opens
+Wardrowbe. Home matches the browser's verified app ID, independent of login-page
+or application titles; it must not match an unrelated Chromium window.
 
 The top bar opens Wi-Fi recovery and toggles the keyboard. Ctrl+Alt+W and
 Ctrl+Alt+K provide physical-keyboard equivalents; Ctrl+Alt+R restarts the browser.

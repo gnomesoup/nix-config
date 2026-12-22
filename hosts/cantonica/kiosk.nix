@@ -8,15 +8,30 @@
 let
   wifi = pkgs.callPackage ./wifi/package.nix { };
   startPage = ./kiosk/start.html;
+  wardrowbeEnabled = config.cantonica.wardrowbe.enable or false;
+  browserUrl =
+    if wardrowbeEnabled then "https://cantonica.tailbb897.ts.net" else "file://${startPage}";
+  browserMatch =
+    if wardrowbeEnabled then
+      ''app_id="^chrome-cantonica[.]tailbb897[.]ts[.]net__-Default$"''
+    else
+      ''app_id="^chrome-" title="^Cantonica · Wardrobe$"'';
   browser = pkgs.writeShellScript "cantonica-browser" ''
     set -euo pipefail
+    ${lib.optionalString wardrowbeEnabled ''
+      # Wait for the local password gateway, never for off-host AI or internet.
+      while ! ${pkgs.curl}/bin/curl --silent --fail --connect-timeout 2 --max-time 3 \
+        https://cantonica.tailbb897.ts.net/authelia/api/health >/dev/null; do
+        ${pkgs.coreutils}/bin/sleep 2
+      done
+    ''}
     exec ${pkgs.chromium}/bin/chromium \
       --ozone-platform=wayland --enable-wayland-ime \
       --no-first-run --no-default-browser-check \
       --disable-session-crashed-bubble --password-store=basic \
       --class=cantonica-browser \
       --user-data-dir="$HOME/.local/share/cantonica/chromium" \
-      --app=file://${startPage}
+      --app=${browserUrl}
   '';
   keyboardControl = pkgs.writeShellScriptBin "cantonica-keyboard" ''
     set -euo pipefail
@@ -100,7 +115,7 @@ let
     input type:keyboard xkb_layout us
     input type:touchpad tap enabled
     input type:touchpad natural_scroll enabled
-    for_window [app_id="^chrome-" title="^Cantonica · Wardrobe$"] mark --add wardrobe, border none
+    for_window [${browserMatch}] mark --add wardrobe, border none
     # Keep the complete chooser above the 300px keyboard at the Surface's
     # 1368x912 logical resolution. Floating windows do not reflow automatically.
     for_window [app_id="com.mmjo.cantonica.wifi"] floating enable, resize set width 86 ppt height 500 px, move position 7 ppt 12 px

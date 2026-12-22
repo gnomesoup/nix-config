@@ -5,6 +5,8 @@
     ./hardware-configuration.nix
     ./kiosk.nix
     ./temporary-ssh.nix
+    ./wardrowbe-auth.nix
+    ./wardrowbe-core.nix
   ];
 
   boot.loader.systemd-boot = {
@@ -16,6 +18,8 @@
   # Touch requires both the Surface-patched kernel and its userspace daemon.
   hardware.microsoft-surface.kernelVersion = "longterm";
   services.iptsd.enable = true;
+  cantonica.wardrowbe.enable = true;
+  cantonica.wardrowbe.auth.enable = true;
 
   nix.settings = {
     experimental-features = [
