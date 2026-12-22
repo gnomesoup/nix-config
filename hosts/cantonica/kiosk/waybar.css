@@ -9,17 +9,17 @@ window#waybar {
   color: #272b27;
   border-bottom: 1px solid #d8d4c9;
 }
-#custom-home, #custom-wifi, #custom-keyboard, #clock, #battery {
+#custom-home, #custom-wifi, #custom-keyboard, #custom-rotation, #clock, #battery {
   min-height: 56px;
   padding: 0 22px;
   margin: 3px;
 }
 #custom-home { font-weight: bold; }
-#custom-wifi, #custom-keyboard {
+#custom-wifi, #custom-keyboard, #custom-rotation {
   background: #e8e8dd;
   border-radius: 6px;
 }
-#custom-wifi:hover, #custom-keyboard:hover { background: #d9dfcf; }
+#custom-wifi:hover, #custom-keyboard:hover, #custom-rotation:hover { background: #d9dfcf; }
 #clock { color: #65695f; }
 #battery { font-size: 15px; color: #65695f; }
 #battery.critical:not(.charging) { color: #9a3326; }

@@ -2,6 +2,7 @@
 
 let
   keyboardPackage = pkgs.callPackage ./kiosk/keyboard.nix { };
+  rotationPackage = pkgs.callPackage ./kiosk/rotation/package.nix { };
 in
 assert cantonica.networking.hostName == "cantonica";
 assert cantonica.system.stateVersion == "26.11";
@@ -10,6 +11,15 @@ assert cantonica.boot.loader.systemd-boot.enable;
 assert cantonica.boot.loader.systemd-boot.configurationLimit >= 2;
 assert cantonica.boot.loader.efi.canTouchEfiVariables;
 assert cantonica.services.iptsd.enable;
+assert cantonica.hardware.sensor.iio.enable;
+assert cantonica.systemd.user.services.cantonica-rotation.unitConfig.ConditionUser == "kiosk";
+assert cantonica.systemd.user.services.cantonica-rotation.serviceConfig.Restart == "always";
+assert pkgs.lib.hasInfix "input type:touch map_to_output eDP-1" (
+  builtins.readFile cantonica.environment.etc."cantonica/sway.conf".source
+);
+assert pkgs.lib.hasInfix "input type:tablet_tool map_to_output eDP-1" (
+  builtins.readFile cantonica.environment.etc."cantonica/sway.conf".source
+);
 assert builtins.any (patch: patch.name == "ms-surface/0005-ipts") (
   cantonica.boot.kernelPackages.kernel.kernelPatches
 );
@@ -119,11 +129,13 @@ pkgs.runCommand "cantonica-base-check"
     KERNEL_CONFIG = cantonica.boot.kernelPackages.kernel.configfile;
     RECOVERY_DIR = ./.;
     inherit keyboardPackage;
+    inherit rotationPackage;
     temporarySwitchCheck = import ./temporary-switch-check.nix { inherit pkgs; };
   }
   ''
     test -e "$temporarySwitchCheck"
     test -x "$keyboardPackage/bin/wvkbd-mobintl"
+    test -x "$rotationPackage/bin/cantonica-rotation"
     node ${./kiosk/polkit_test.js}
     python ${./kiosk/session_test.py} -v
     python ${./kiosk/browser_target_test.py} -v

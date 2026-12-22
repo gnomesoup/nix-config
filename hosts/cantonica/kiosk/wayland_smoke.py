@@ -270,12 +270,37 @@ document.getElementById('first').addEventListener('keydown', event => {
         time.sleep(.5)
         choosers = [n for n in nodes(tree()) if n.get('app_id') == 'com.mmjo.cantonica.wifi']
         assert len(choosers) == 1 and choosers[0]['id'] == chooser['id'], 'Duplicate Wi-Fi window'
+        rotation_cases = [('left-up', '270', 912, 1368),
+                          ('bottom-up', '180', 1368, 912),
+                          ('right-up', '90', 912, 1368),
+                          ('normal', 'normal', 1368, 912)]
+        for orientation, transform, width, height in rotation_cases:
+            subprocess.run([paths['rotation'], 'apply', orientation, '--output', 'HEADLESS-1'],
+                           env=env, check=True, timeout=15)
+            wait_for(lambda: any(o['name'] == 'HEADLESS-1' and o['transform'] == transform
+                                 and o['rect']['width'] == width and o['rect']['height'] == height
+                                 for o in ipc('-t', 'get_outputs')),
+                     'Output did not adopt rotation: ' + orientation)
+            keyboard.send_signal(signal.SIGUSR2)
+            time.sleep(.5)
+            current = next(n for n in nodes(tree()) if n.get('id') == chooser['id'])['rect']
+            assert current['x'] >= 0 and current['y'] >= 64, current
+            assert current['x'] + current['width'] <= width, current
+            assert current['y'] + current['height'] <= height - 300, current
+            browser_rect = next(n for n in nodes(tree()) if 'wardrobe' in n.get('marks', []))['rect']
+            assert browser_rect['height'] == height - 64 - 300, browser_rect
+            assert keyboard.poll() is None and browser.poll() is None
+            capture('rotation-' + orientation + '.png')
+            keyboard.send_signal(signal.SIGUSR1)
+            wait_for(lambda: not keyboard_state()[0], 'Rotation left an orphaned keyboard')
+        assert keyboard_state()[1] == 1, 'Rotation stacked keyboard surfaces'
         assert ipc('[con_mark="wardrobe"] focus')[0]['success']
         print(json.dumps({
             'verified': ['native Wayland browser and wardrobe mark', 'device bar',
                          'automatic keyboard plus explicit show/hide', 'repeated automatic keyboard activation without stacking',
                          'iPhone-style letter/number/symbol keys, Shift, space, Backspace and Return',
                          'native floating Wi-Fi chooser',
+                         'four display rotations with keyboard and Wi-Fi geometry',
                          'D-Bus single-window reopen', 'home focus'],
             'automatic_keyboard_activations': self_activations,
             'maximum_simultaneous_keyboard_surfaces': maximum_keyboards,

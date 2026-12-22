@@ -7,6 +7,7 @@
 
 let
   keyboard = pkgs.callPackage ./kiosk/keyboard.nix { };
+  rotation = pkgs.callPackage ./kiosk/rotation/package.nix { };
   wifi = pkgs.callPackage ./wifi/package.nix { };
   startPage = ./kiosk/start.html;
   wardrowbeEnabled = config.cantonica.wardrowbe.enable or false;
@@ -47,6 +48,9 @@ let
   homeControl = pkgs.writeShellScript "cantonica-home" ''
     exec ${config.programs.sway.package}/bin/swaymsg '[con_mark="wardrobe"] focus'
   '';
+  rotationControl = pkgs.writeShellScript "cantonica-rotation-toggle" ''
+    exec ${pkgs.systemd}/bin/systemctl --user kill --kill-whom=main --signal=SIGUSR1 cantonica-rotation.service
+  '';
   barConfig = pkgs.writeText "cantonica-waybar.json" (
     builtins.toJSON {
       layer = "top";
@@ -58,6 +62,7 @@ let
       "modules-right" = [
         "custom/wifi"
         "custom/keyboard"
+        "custom/rotation"
         "battery"
       ];
       "custom/home" = {
@@ -78,6 +83,13 @@ let
         format = "Keyboard";
         tooltip = false;
         "on-click" = "${keyboardControl}/bin/cantonica-keyboard";
+      };
+      "custom/rotation" = {
+        exec = "${rotation}/bin/cantonica-rotation status";
+        "return-type" = "json";
+        interval = 1;
+        "on-click" = "${rotationControl}";
+        tooltip = true;
       };
       battery = {
         format = "{capacity}%";
@@ -116,6 +128,8 @@ let
     input type:keyboard xkb_layout us
     input type:touchpad tap enabled
     input type:touchpad natural_scroll enabled
+    input type:touch map_to_output eDP-1
+    input type:tablet_tool map_to_output eDP-1
     for_window [${browserMatch}] mark --add wardrobe, border none
     # Keep the complete chooser above the 300px keyboard at the Surface's
     # 1368x912 logical resolution. Floating windows do not reflow automatically.
@@ -171,6 +185,7 @@ in
   };
   services.dbus.enable = true;
   hardware.graphics.enable = true;
+  hardware.sensor.iio.enable = true;
   services.greetd = {
     enable = true;
     restart = true;
@@ -209,6 +224,7 @@ in
   environment.systemPackages = [
     wifi
     keyboardControl
+    rotation
     pkgs.grim
   ];
   environment.etc."cantonica/sway.conf".source = swayConfig;
@@ -245,6 +261,15 @@ in
     cantonica-bar = mkService "Cantonica persistent device controls" "${pkgs.waybar}/bin/waybar --config ${barConfig} --style ${./kiosk/waybar.css}";
     cantonica-keyboard = mkService "Cantonica on-screen keyboard" "${keyboard}/bin/wvkbd-mobintl --hidden --auto -H 300 -L 300 --fn 'DejaVu Sans 20' --bg f5f1e9 --fg e8e8dd --text 272b27 --text-sp 272b27 --fg-sp d9dfcf --press 8d9b80";
     cantonica-wifi = mkService "Cantonica Wi-Fi recovery watcher" "${wifi}/bin/cantonica-wifi --watch";
+    cantonica-rotation =
+      (mkService "Cantonica automatic display rotation" "${rotation}/bin/cantonica-rotation daemon")
+      // {
+        after = [ "sway-session.target" ];
+        partOf = [
+          "cantonica-kiosk.target"
+          "sway-session.target"
+        ];
+      };
     cantonica-reload = {
       description = "Reload the declared Cantonica compositor configuration";
       wantedBy = [ "cantonica-kiosk.target" ];

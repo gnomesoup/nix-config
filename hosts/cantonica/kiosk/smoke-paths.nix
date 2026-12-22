@@ -4,6 +4,7 @@ let
   c = cantonica.config;
   p = cantonica.pkgs;
   keyboard = p.callPackage ./keyboard.nix { };
+  rotation = p.callPackage ./rotation/package.nix { };
   pointerHolder =
     p.runCommand "cantonica-test-pointer"
       {
@@ -29,6 +30,7 @@ in
   bar = c.systemd.user.services.cantonica-bar.serviceConfig.ExecStart;
   keyboard = c.systemd.user.services.cantonica-keyboard.serviceConfig.ExecStart;
   keyboardData = "${keyboard}/share/cantonica-keyboard/layout.json";
+  rotation = "${rotation}/bin/cantonica-rotation";
   wlrctl = toString p.wlrctl;
   pointerHolder = toString pointerHolder;
   wifi = c.systemd.user.services.cantonica-wifi.serviceConfig.ExecStart;

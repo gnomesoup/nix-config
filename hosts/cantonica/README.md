@@ -129,7 +129,22 @@ local companion patch clears modifiers when changing pages and releases the
 modifiers synthesized by symbol keys. It also makes the latest visibility request
 win when focus changes during construction. The native input test checks every printed
 character key, page switching, Shift/space, Backspace/Return and no stuck keys.
-The internal display uses scale 2; automatic rotation is not enabled initially.
+The internal display uses scale 2. The kiosk-only rotation service claims the
+local accelerometer and debounces orientation changes for 400 ms. The verified
+sensor reports `normal` with the keyboard connector at the bottom and `left-up`
+with it on the left; these map to Sway `normal` and `270`. Opposite orientations
+map to `180` and `90`. Touch and stylus devices map to the internal output so
+their coordinates follow Sway's transform; no second calibration transform is
+applied. Physical touch alignment in each orientation remains an acceptance test.
+
+The top-bar **Auto** button locks the current orientation and becomes **Locked**;
+tap it again to immediately follow the latest sensor reading. Lock survives a
+rotation-service restart within the current boot, not a reboot. **Offline** means
+the service is not running. Missing/undefined readings leave the display unchanged.
+The service releases its sensor claim on clean shutdown and reclaims on sensor
+service recovery. It never restarts the browser or compositor. Wi-Fi dialog
+geometry is reconciled above the keyboard after rotation; the keyboard itself
+adapts to the output dimensions while retaining the same three familiar pages.
 The Wi-Fi dialog stays above the 300-pixel keyboard at the Surface's 1368x912
 logical resolution. Chromium password saving, browser sign-in, and sync are
 disabled by managed policy; its private profile remains persistent for later
