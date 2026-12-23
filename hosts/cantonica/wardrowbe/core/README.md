@@ -29,10 +29,14 @@ and TLS. No dev login, local inference, proxy, kiosk, or firewall changes are he
   untrusted incoming identity/auth headers, inject authenticated identity, and
   prevent unauthenticated access to both upstream ports. This core does not
   supply the password database, Authelia, proxy identity or logout route.
-- The exact browser origin is `https://cantonica.tailbb897.ts.net`.
+- Backend notification links use `https://wardrobe.mmjo.com`; CORS allows that
+  exact origin and `https://cantonica.tailbb897.ts.net`. The core frontend keeps
+  the latter as its NextAuth URL for offline operation. The auth module adds a
+  second frontend for the public origin, sharing the existing backend and data.
   Frontend `BACKEND_URL` is `http://wardrowbe-backend:8000`; `/api/auth/*` must
   reach frontend. The backend receives `TRUSTED_PROXY_COUNT=1`, assuming exactly
-  one host nginx appends X-Forwarded-For. Reassess if the proxy chain changes.
+  one host Nginx replaces X-Forwarded-For with the validated client address.
+  Traefik's extra hop is normalized there, not trusted directly by the backend.
 - `wardrowbe-migrate.service` requires running DB/Redis units, checks PostgreSQL
   **TCP** readiness (not the temporary init socket) and Redis PONG, then runs
   `alembic upgrade head` in the pinned backend image. API/both workers require

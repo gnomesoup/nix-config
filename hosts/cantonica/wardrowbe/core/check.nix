@@ -96,6 +96,12 @@ assert all (
     c = containers."wardrowbe-${n}";
   in
   c.environment.DEBUG == "false"
+  && c.environment.APP_URL == "https://wardrobe.mmjo.com"
+  &&
+    builtins.fromJSON c.environment.CORS_ORIGINS == [
+      "https://wardrobe.mmjo.com"
+      "https://cantonica.tailbb897.ts.net"
+    ]
   && c.environment.PUID == "984"
   && c.environment.PGID == "984"
   && c.environment.AI_BASE_URL == "https://ksp-d050.tailbb897.ts.net:8444/v1"

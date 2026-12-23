@@ -59,6 +59,13 @@ assert cantonica.cantonica.wardrowbe.enable;
 assert cantonica.cantonica.wardrowbe.auth.enable;
 assert cantonica.services.authelia.instances.wardrowbe.enable;
 assert cantonica.services.nginx.virtualHosts."cantonica.tailbb897.ts.net".onlySSL;
+assert cantonica.services.nginx.virtualHosts."wardrobe.mmjo.com".onlySSL;
+assert
+  cantonica.services.nginx.virtualHosts."wardrobe.mmjo.com".locations."/".proxyPass
+  == "http://127.0.0.1:18082";
+assert
+  cantonica.virtualisation.oci-containers.containers.wardrowbe-frontend-public.ports
+  == [ "127.0.0.1:18082:3000" ];
 assert !(builtins.elem 443 cantonica.networking.firewall.allowedTCPPorts);
 assert cantonica.virtualisation.oci-containers.backend == "podman";
 assert !cantonica.programs.sway.xwayland.enable;
@@ -108,6 +115,8 @@ assert builtins.elem pkgs.git cantonica.environment.systemPackages;
 pkgs.runCommand "cantonica-base-check"
   {
     nativeBuildInputs = [
+      pkgs.authelia
+      pkgs.nginx
       pkgs.nodejs
       pkgs.openssh
       (pkgs.python3.withPackages (ps: [
@@ -124,6 +133,14 @@ pkgs.runCommand "cantonica-base-check"
     );
     WARDROWBE_AUTH_CHECK = pkgs.writeText "wardrowbe-auth-policy.json" (
       builtins.toJSON (import ./wardrowbe/auth/check.nix { nixpkgs = pkgs.path; })
+    );
+    WARDROWBE_GATEWAY_FIXTURE = pkgs.writeText "wardrowbe-gateway-fixture.json" (
+      let
+        policy = import ./wardrowbe/auth/check.nix { nixpkgs = pkgs.path; };
+      in
+      builtins.toJSON {
+        inherit (policy) nginxConfig autheliaSettings;
+      }
     );
     GRAPHICAL_SESSION_TARGET = "${cantonica.systemd.package}/example/systemd/user/graphical-session.target";
     KERNEL_CONFIG = cantonica.boot.kernelPackages.kernel.configfile;

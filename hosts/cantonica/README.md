@@ -25,10 +25,25 @@ Wi-Fi passwords do not belong in Git or the Nix store.
 
 ## Wardrowbe
 
-The canonical browser origin is `https://cantonica.tailbb897.ts.net`. HTTPS is
-opened only on `tailscale0`, not the LAN. Cantonica maps its own canonical name
-to loopback so the local application and password login do not require internet.
-Other permitted Tailnet clients can use the same URL while Cantonica is online.
+The public browser origin is `https://wardrobe.mmjo.com`, through Traefik on
+Kamino. The kiosk retains `https://cantonica.tailbb897.ts.net`, mapped to loopback
+on Cantonica, so local password login and browsing do not need Kamino, public
+DNS, or internet. Other permitted Tailnet clients can use the latter URL too.
+HTTPS is opened only on `tailscale0`, not the LAN or global firewall.
+
+Traefik must preserve HTTP Host `wardrobe.mmjo.com` while connecting to
+`https://cantonica.tailbb897.ts.net:443`, with upstream TLS verification enabled.
+Cantonica keeps its cached Tailscale certificate; Kamino manages the public
+certificate. Do not point Traefik at the private frontend/API ports. Only Kamino's
+Tailscale addresses are trusted to forward client IPs for authentication controls.
+
+Each hostname has its own frontend process and domain-scoped login cookies.
+This avoids NextAuth's single canonical URL sending public logouts to Tailscale,
+or local logouts to the internet. Both use the same accounts, database, photos,
+and existing secrets; Angela's password and wardrobe do not need migration.
+Login sessions, browser drafts, and upload queues remain separate per origin.
+Logging out on one hostname does not log out the other. Notification links use
+the public URL. The tablet's local URL is deliberately unchanged.
 
 Authelia supplies local password login and Nginx authenticates both frontend and
 API requests. Client identity headers are replaced; the existing shared secret
@@ -52,9 +67,11 @@ later with `sudo wardrowbe-password --add USERNAME`; reset an existing account w
 preserve other users and take effect without a rebuild. The default command
 continues to target Angela. Adding a login does not share her Wardrowbe identity.
 
-The six digest-pinned Podman containers keep PostgreSQL, Redis, photos and both
-job workers local. Schema migration is gated on local DB/queue readiness. Only
-the frontend/API loopback ports are published; the authenticating HTTPS proxy is
+The seven digest-pinned Podman containers keep PostgreSQL, Redis, photos and both
+job workers local. The additional public frontend reuses the same image and has
+the same 256 MiB memory ceiling as the local frontend. Schema migration is gated
+on local DB/queue readiness. Only the frontend/API loopback ports are published:
+local frontend `18080`, API `18081`, public frontend `18082`. The HTTPS proxy is
 the network entry point. Persistent data lives under `/var/lib/wardrowbe` and
 `/var/lib/authelia-wardrowbe`; back up the databases, photos and credential state
 together before upgrades. Cached images and a valid cached TLS certificate are

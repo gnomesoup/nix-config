@@ -7,7 +7,15 @@
 let
   cfg = config.cantonica.wardrowbe.auth;
   host = "cantonica.tailbb897.ts.net";
+  publicHost = "wardrobe.mmjo.com";
+  hosts = [
+    host
+    publicHost
+  ];
   origin = "https://${host}";
+  localFrontend = config.virtualisation.oci-containers.containers.wardrowbe-frontend;
+  logoutUrl =
+    host: "https://${host}/authelia/logout?rd=https%3A%2F%2F${host}%2Flogin%3FloggedOut%3D1";
   python = pkgs.python3.withPackages (ps: [
     ps.argon2-cffi
     ps.cryptography
@@ -32,14 +40,14 @@ let
       exec ${helper} password "$@"
     '';
   };
-  proxyHeaders = ''
+  proxyHeaders = host: ''
     proxy_set_header Host ${host};
     proxy_set_header X-Forwarded-Host ${host};
     proxy_set_header X-Forwarded-Proto https;
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Real-IP $remote_addr;
   '';
-  authenticated = ''
+  authenticated = host: ''
     auth_request /internal/authelia/authz;
     auth_request_set $auth_user $upstream_http_remote_user;
     auth_request_set $auth_email $upstream_http_remote_email;
@@ -51,7 +59,7 @@ let
     proxy_set_header Remote-Name $auth_name;
     proxy_set_header Remote-Groups "";
     include /run/credentials/nginx.service/wardrowbe-header.conf;
-    ${proxyHeaders}
+    ${proxyHeaders host}
   '';
   hardened = {
     Type = "oneshot";
@@ -121,13 +129,17 @@ in
           default_policy = "deny";
           rules = [
             {
-              domain = host;
+              domain = hosts;
               subject = "group:wardrowbe";
               policy = "one_factor";
             }
           ];
         };
-        session.cookies = [
+        session.cookies = map (
+          host:
+          let
+            origin = "https://${host}";
+          in
           {
             domain = host;
             authelia_url = "${origin}/authelia/";
@@ -135,77 +147,122 @@ in
             name = "wardrowbe_auth";
             same_site = "lax";
           }
-        ];
+        ) hosts;
         storage.local.path = "/var/lib/authelia-wardrowbe/db.sqlite3";
         notifier.filesystem.filename = "/var/lib/authelia-wardrowbe/notifications.txt";
         ntp.disable_startup_check = true;
       };
     };
 
-    # These merge into the core container definition; no core source changes.
-    virtualisation.oci-containers.containers.wardrowbe-frontend.environment = {
-      APP_URL = origin;
-      FORWARD_AUTH_LOGOUT_URL = "${origin}/authelia/logout?rd=https%3A%2F%2Fcantonica.tailbb897.ts.net%2Flogin%3FloggedOut%3D1";
+    virtualisation.oci-containers.containers = {
+      wardrowbe-frontend.environment = {
+        APP_URL = origin;
+        FORWARD_AUTH_LOGOUT_URL = logoutUrl host;
+      };
+      # NextAuth requires one canonical origin per process. Keep the local
+      # frontend unchanged so login/logout never need public DNS or Kamino.
+      wardrowbe-frontend-public = {
+        inherit (localFrontend)
+          image
+          pull
+          extraOptions
+          environmentFiles
+          ;
+        ports = [ "127.0.0.1:18082:3000" ];
+        environment = localFrontend.environment // {
+          APP_URL = "https://${publicHost}";
+          NEXTAUTH_URL = "https://${publicHost}";
+          FORWARD_AUTH_LOGOUT_URL = logoutUrl publicHost;
+        };
+        dependsOn = [ "wardrowbe-backend" ];
+      };
     };
 
     services.nginx = {
       enable = true;
-      virtualHosts.${host} = {
-        onlySSL = true;
-        listen = [
-          {
-            addr = "0.0.0.0";
-            port = 443;
-            ssl = true;
-          }
-          {
-            addr = "[::]";
-            port = 443;
-            ssl = true;
-          }
-        ];
-        # Runtime copies are readable only by nginx; root's authoritative key
-        # remains 0600. Unlike LoadCredential copies these can refresh on reload.
-        sslCertificate = "/run/wardrowbe-tls/cert.pem";
-        sslCertificateKey = "/run/wardrowbe-tls/key.pem";
-        extraConfig = "client_max_body_size 20m;";
-        locations = {
-          "= /authelia".return = "301 /authelia/";
-          "^~ /authelia/" = {
-            proxyPass = "http://127.0.0.1:9091";
-            extraConfig = ''
-              ${proxyHeaders}
-              proxy_set_header Remote-User "";
-              proxy_set_header Remote-Email "";
-              proxy_set_header Remote-Name "";
-              proxy_set_header Remote-Groups "";
-              proxy_set_header X-Forward-Auth-Secret "";
-            '';
-          };
-          "= /internal/authelia/authz".extraConfig = ''
-            internal;
-            proxy_pass http://127.0.0.1:9091/authelia/api/authz/auth-request;
-            proxy_pass_request_body off;
-            proxy_set_header Content-Length "";
-            proxy_set_header X-Original-Method $request_method;
-            proxy_set_header X-Original-URL ${origin}$request_uri;
-            proxy_set_header X-Forwarded-For $remote_addr;
-            proxy_set_header Cookie $http_cookie;
-            proxy_set_header Authorization "";
+      virtualHosts = lib.genAttrs hosts (
+        host:
+        let
+          origin = "https://${host}";
+        in
+        {
+          onlySSL = true;
+          listen = [
+            {
+              addr = "0.0.0.0";
+              port = 443;
+              ssl = true;
+            }
+            {
+              addr = "[::]";
+              port = 443;
+              ssl = true;
+            }
+          ];
+          # Runtime copies are readable only by nginx; root's authoritative key
+          # remains 0600. Unlike LoadCredential copies these can refresh on reload.
+          sslCertificate = "/run/wardrowbe-tls/cert.pem";
+          sslCertificateKey = "/run/wardrowbe-tls/key.pem";
+          extraConfig = ''
+            client_max_body_size 20m;
+            # Only Kamino may supply the client address through Traefik. Other
+            # Tailnet peers cannot spoof it by sending X-Forwarded-For themselves.
+            set_real_ip_from 100.78.62.127;
+            set_real_ip_from fd7a:115c:a1e0::4d01:3e83;
+            real_ip_header X-Forwarded-For;
+            real_ip_recursive off;
           '';
-          "/" = {
-            proxyPass = "http://127.0.0.1:18080";
-            extraConfig = authenticated;
+          locations = {
+            "= /authelia".return = "301 /authelia/";
+            "^~ /authelia/" = {
+              proxyPass = "http://127.0.0.1:9091";
+              extraConfig = ''
+                ${proxyHeaders host}
+                proxy_set_header Remote-User "";
+                proxy_set_header Remote-Email "";
+                proxy_set_header Remote-Name "";
+                proxy_set_header Remote-Groups "";
+                proxy_set_header X-Forward-Auth-Secret "";
+              '';
+            };
+            "= /internal/authelia/authz".extraConfig = ''
+              internal;
+              proxy_pass http://127.0.0.1:9091/authelia/api/authz/auth-request;
+              proxy_pass_request_body off;
+              proxy_set_header Content-Length "";
+              proxy_set_header X-Original-Method $request_method;
+              proxy_set_header X-Original-URL ${origin}$request_uri;
+              proxy_set_header X-Forwarded-For $remote_addr;
+              proxy_set_header Cookie $http_cookie;
+              proxy_set_header Authorization "";
+            '';
+            "/" = {
+              proxyPass = "http://127.0.0.1:${if host == publicHost then "18082" else "18080"}";
+              extraConfig = authenticated host;
+            };
+            "^~ /api/v1/" = {
+              proxyPass = "http://127.0.0.1:18081";
+              extraConfig = authenticated host + "proxy_read_timeout 600s;";
+            };
           };
-          "^~ /api/v1/" = {
-            proxyPass = "http://127.0.0.1:18081";
-            extraConfig = authenticated + "proxy_read_timeout 600s;";
-          };
-        };
-      };
+        }
+      );
     };
 
     systemd.services = {
+      podman-wardrowbe-frontend-public = {
+        requires = [
+          "wardrowbe-secrets.service"
+          "wardrowbe-network.service"
+        ];
+        wants = lib.mkForce [ ];
+        after = lib.mkForce [
+          "wardrowbe-secrets.service"
+          "wardrowbe-network.service"
+          "podman-wardrowbe-backend.service"
+        ];
+        serviceConfig.RestartSec = "5s";
+      };
       wardrowbe-auth-bootstrap = {
         description = "Initialize persistent local Wardrowbe auth without usable default password";
         requires = [

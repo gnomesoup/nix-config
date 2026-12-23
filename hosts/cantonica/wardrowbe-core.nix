@@ -9,13 +9,17 @@ let
   state = "/var/lib/wardrowbe";
   backendImage = "ghcr.io/anyesh/wardrowbe@sha256:8874d61182344f5e9cf354d49059d67e5389fabdc5d7a2bf3944151f55fb1a14";
   frontendImage = "ghcr.io/anyesh/wardrowbe@sha256:3d90492983bfc039f3c030d9ba3dfb441f006c2f93940627565fae7e115e4d64";
-  origin = "https://cantonica.tailbb897.ts.net";
+  origin = "https://wardrobe.mmjo.com";
+  localOrigin = "https://cantonica.tailbb897.ts.net";
   appEnvironment = {
     PUID = "984";
     PGID = "984";
     DEBUG = "false";
     APP_URL = origin;
-    CORS_ORIGINS = builtins.toJSON [ origin ];
+    CORS_ORIGINS = builtins.toJSON [
+      origin
+      localOrigin
+    ];
     REDIS_URL = "redis://wardrowbe-redis:6379/0";
     STORAGE_PATH = "/data/uploads";
     AI_BASE_URL = "https://ksp-d050.tailbb897.ts.net:8444/v1";
@@ -24,7 +28,8 @@ let
     AI_REASONING_EFFORT = "none";
     AI_TAGGING_CONCURRENCY = "1";
     IMAGE_WORKER_CONCURRENCY = "1";
-    # Exactly one host nginx appends X-Forwarded-For; Next's API route relays it.
+    # Host Nginx replaces X-Forwarded-For with the validated client address.
+    # Next's API route relays that single normalized proxy hop.
     TRUSTED_PROXY_COUNT = "1";
     MAX_IMAGE_MEGAPIXELS = "12";
     MAX_UPLOAD_SIZE_MB = "20";
@@ -139,7 +144,7 @@ in
           image = frontendImage;
           ports = [ "127.0.0.1:18080:3000" ];
           environment = {
-            NEXTAUTH_URL = origin;
+            NEXTAUTH_URL = localOrigin;
             BACKEND_URL = "http://wardrowbe-backend:8000";
             DEV_MODE = "false";
             NODE_ENV = "production";

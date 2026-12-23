@@ -4,6 +4,7 @@
 }:
 let
   module = ../../wardrowbe-auth.nix;
+  lib = import (nixpkgs + "/lib");
   evaluate =
     enabled:
     (import (nixpkgs + "/nixos/lib/eval-config.nix") {
@@ -26,6 +27,8 @@ let
   c = evaluate true;
   disabled = evaluate false;
   v = c.services.nginx.virtualHosts."cantonica.tailbb897.ts.net";
+  public = c.services.nginx.virtualHosts."wardrobe.mmjo.com";
+  containers = c.virtualisation.oci-containers.containers;
   s = c.systemd.services;
   has = builtins.elem;
 in
@@ -43,6 +46,55 @@ assert v.onlySSL;
 assert builtins.length v.listen == 2;
 assert v.locations."^~ /api/v1/".proxyPass == "http://127.0.0.1:18081";
 assert v.locations."/".proxyPass == "http://127.0.0.1:18080";
+assert public.onlySSL;
+assert public.locations."/".proxyPass == "http://127.0.0.1:18082";
+assert
+  containers.wardrowbe-frontend.environment.NEXTAUTH_URL == "https://cantonica.tailbb897.ts.net";
+assert containers.wardrowbe-frontend-public.environment.NEXTAUTH_URL == "https://wardrobe.mmjo.com";
+assert containers.wardrowbe-frontend-public.ports == [ "127.0.0.1:18082:3000" ];
+assert containers.wardrowbe-frontend-public.image == containers.wardrowbe-frontend.image;
+assert
+  containers.wardrowbe-frontend-public.environmentFiles
+  == containers.wardrowbe-frontend.environmentFiles;
+assert
+  containers.wardrowbe-frontend-public.extraOptions == containers.wardrowbe-frontend.extraOptions;
+assert !(disabled.virtualisation.oci-containers.containers ? wardrowbe-frontend-public);
+assert !(has "network-online.target" s.podman-wardrowbe-frontend-public.wants);
+assert has "wardrowbe-network.service" s.podman-wardrowbe-frontend-public.after;
+assert has "wardrowbe-secrets.service" s.podman-wardrowbe-frontend-public.requires;
+assert has "podman-wardrowbe-backend.service" s.podman-wardrowbe-frontend-public.after;
+assert
+  containers.wardrowbe-frontend.environment.FORWARD_AUTH_LOGOUT_URL
+  == "https://cantonica.tailbb897.ts.net/authelia/logout?rd=https%3A%2F%2Fcantonica.tailbb897.ts.net%2Flogin%3FloggedOut%3D1";
+assert
+  containers.wardrowbe-frontend-public.environment.FORWARD_AUTH_LOGOUT_URL
+  == "https://wardrobe.mmjo.com/authelia/logout?rd=https%3A%2F%2Fwardrobe.mmjo.com%2Flogin%3FloggedOut%3D1";
+assert builtins.all
+  (
+    domain:
+    let
+      vhost = c.services.nginx.virtualHosts.${domain};
+    in
+    lib.hasInfix "proxy_set_header Host ${domain};" vhost.locations."/".extraConfig
+    &&
+      lib.hasInfix "proxy_set_header X-Original-URL https://${domain}$request_uri;"
+        vhost.locations."= /internal/authelia/authz".extraConfig
+  )
+  [
+    "cantonica.tailbb897.ts.net"
+    "wardrobe.mmjo.com"
+  ];
+assert public.sslCertificate == v.sslCertificate;
+assert public.sslCertificateKey == v.sslCertificateKey;
+assert public.locations."^~ /api/v1/".proxyPass == "http://127.0.0.1:18081";
+assert !(has "wardrobe.mmjo.com" c.networking.hosts."127.0.0.1");
+assert
+  builtins.map (
+    cookie: cookie.domain
+  ) c.services.authelia.instances.wardrowbe.settings.session.cookies == [
+    "cantonica.tailbb897.ts.net"
+    "wardrobe.mmjo.com"
+  ];
 assert has "wardrowbe-secrets.service" s.wardrowbe-auth-header.requires;
 assert has "wardrowbe-auth-header.service" s.nginx.requires;
 assert has "wardrowbe-tls-bootstrap.service" s.nginx.requires;

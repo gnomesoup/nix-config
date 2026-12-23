@@ -6,12 +6,15 @@ neither is enabled by this module alone.
 
 ## Interface and first password
 
-- Canonical URL: `https://cantonica.tailbb897.ts.net/`; password UI at `/authelia/`.
-  Cantonica maps that hostname to `127.0.0.1` for offline use. Other Tailnet clients
-  retain their normal Tailscale DNS view.
+- Public URL: `https://wardrobe.mmjo.com/`, through Kamino's Traefik. Local URL:
+  `https://cantonica.tailbb897.ts.net/`; password UI at `/authelia/` on each.
+  Cantonica maps only the Tailscale hostname to `127.0.0.1` for offline use.
+  Other Tailnet clients retain their normal Tailscale DNS view.
 - Nginx listens on IPv4/IPv6 443, but only `tailscale0` gets a firewall port rule.
   No global/LAN port is opened. Evaluation rejects a globally opened TCP443/range.
-- Frontend/API are the core's loopback `18080`/`18081`. All app routes, including
+- Local frontend/API are the core's loopback `18080`/`18081`; this module adds a
+  public frontend on loopback `18082`, using the same pinned image and secrets.
+  All app routes, including
   `/api/v1/auth/sync` and `/api/auth/*`, require the Authelia session. Client identity
   headers are replaced, not trusted. Application Bearer headers remain intact;
   the authorization subrequest uses CookieSession only.
@@ -65,8 +68,34 @@ neither is enabled by this module alone.
 - Authelia requires `wardrowbe-auth-bootstrap`. Its inherited network-online gate is
   removed; file auth/filesystem notifier and disabled NTP startup probe require no
   network. Off-host AI is **not** an authentication/proxy dependency.
-- Frontend logout URL is merged into the core definition here, without editing the
-  core module. `/authelia/logout` is a browser SPA; its JS calls the logout API.
+- Each frontend has its own absolute NextAuth URL and Authelia logout URL. The
+  corresponding Nginx vhost sends only its fixed hostname upstream, including
+  the authorization subrequest's original URL. Both use the same local accounts
+  and backend; passwords, identity metadata and secret files remain unchanged.
+  `/authelia/logout` is a browser SPA; its JS calls the logout API. Cookie domains
+  and sessions are separate: signing out on one hostname does not sign out the
+  other. Browser-local drafts and upload queues are likewise origin-specific.
+
+## Public reverse proxy boundary
+
+Kamino terminates public TLS and connects to
+`https://cantonica.tailbb897.ts.net:443`, preserving HTTP Host
+`wardrobe.mmjo.com`. The two Cantonica vhosts use the same cached Tailscale
+certificate: TLS SNI authenticates the upstream, while HTTP Host selects the
+public frontend, cookie domain and redirect origin. Keep upstream certificate
+verification enabled; do not expose ports `18080`, `18081`, or `18082`.
+
+Only Kamino's Tailscale addresses `100.78.62.127` and
+`fd7a:115c:a1e0::4d01:3e83` may supply `X-Forwarded-For`. Nginx uses the last
+forwarded address from that trusted peer and replaces forwarding headers before
+passing requests to Authelia or the application. Other peers cannot forge the
+effective client IP. Recheck these addresses if Kamino is re-enrolled.
+
+The local frontend, loopback DNS mapping, certificate cache and kiosk target are
+unchanged. Public DNS, Kamino, and public certificate issuance are not local boot
+or login dependencies. The second frontend adds a 256 MiB memory ceiling, not
+a second backend, database, photo store or worker pool. Backend notification
+links use the public URL; ordinary API/image requests stay same-origin.
 
 ## TLS cache, offline boots and renewal
 
@@ -129,10 +158,25 @@ creation, account collision rejection and password reset without changing other
 users. Packaged helper validation and generated-Nginx syntax checks are separate
 from activation; none establishes current-module live proxy acceptance.
 
-The earlier research prototype separately passed18 live Authelia/Nginx proxy
-checks using generated NixOS configuration and a recording upstream, not the full
-Wardrowbe stack. Deployment still needs actual browser login/logout, user sync,
-upload/browse/edit, and a disconnected reboot acceptance test.
+`test_gateway.py` runs real Nginx and Authelia with synthetic users, credentials
+and TLS, plus recording frontend/API stubs. It tests both hosts' password login,
+cookie domains, authorization redirects, logout revocation, identity replacement,
+Bearer preservation, frontend selection, and trusted/untrusted client-IP headers.
+Its certificate covers only the Tailscale hostname; TLS validates that name while
+HTTP Host selects the public site, matching Traefik's upstream connection.
+
+The integrated `cantonica-base` build supplies the fixture and pinned binaries:
+
+```sh
+nix build path:$PWD#checks.x86_64-linux.cantonica-base --no-link
+```
+
+A standalone Python test run skips gateway tests unless
+`WARDROWBE_GATEWAY_FIXTURE` names the evaluated JSON fixture and Nginx/Authelia
+are on PATH. These are gateway tests, not a full Wardrowbe stack or browser:
+deployment still needs actual application login/logout, user sync, upload/browse,
+and a disconnected reboot acceptance test. Local logout must never redirect to
+the public hostname, and public logout must never redirect to the Tailnet name.
 
 ## Primary sources
 
