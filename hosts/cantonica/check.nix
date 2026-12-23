@@ -11,7 +11,13 @@ assert cantonica.boot.loader.systemd-boot.enable;
 assert cantonica.boot.loader.systemd-boot.configurationLimit >= 2;
 assert cantonica.boot.loader.efi.canTouchEfiVariables;
 assert cantonica.services.iptsd.enable;
-assert (cantonica.services.logind.settings.Login.HandlePowerKey or null) == "suspend";
+assert (cantonica.services.logind.settings.Login.HandlePowerKey or null) == "ignore";
+assert cantonica.systemd.services.systemd-logind.reloadIfChanged;
+assert builtins.elem cantonica.environment.etc."systemd/logind.conf".source
+  cantonica.systemd.services.systemd-logind.restartTriggers;
+assert pkgs.lib.hasInfix
+  "bindsym --locked --inhibited --no-repeat XF86PowerOff output eDP-1 power toggle"
+  (builtins.readFile cantonica.environment.etc."cantonica/sway.conf".source);
 assert cantonica.hardware.sensor.iio.enable;
 assert cantonica.systemd.user.services.cantonica-rotation.unitConfig.ConditionUser == "kiosk";
 assert cantonica.systemd.user.services.cantonica-rotation.serviceConfig.Restart == "always";

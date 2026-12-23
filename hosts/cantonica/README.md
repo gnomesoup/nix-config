@@ -126,6 +126,9 @@ or application titles; it must not match an unrelated Chromium window.
 
 The top bar opens Wi-Fi recovery and toggles the keyboard. Ctrl+Alt+W and
 Ctrl+Alt+K provide physical-keyboard equivalents; Ctrl+Alt+R restarts the browser.
+A short power-button press in the kiosk toggles only the built-in display, so
+Wardrowbe stays online. Press it again to turn the display back on. This does
+not change the lid action or prevent deliberate system suspend or shutdown.
 The browser, bar, keyboard, and Wi-Fi watcher are supervised user services
 restricted to the kiosk account. The compositor session restarts after exit.
 The host-scoped keyboard package backports Marcus Ramberg's proposed

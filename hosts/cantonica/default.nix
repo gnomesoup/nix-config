@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 
 {
   imports = [
@@ -63,7 +63,12 @@
 
   # Enroll interactively with `sudo tailscale up`; keep auth keys out of Git.
   services.tailscale.enable = true;
-  services.logind.settings.Login.HandlePowerKey = "suspend";
+  # Sway handles short presses without interrupting the Wardrowbe server.
+  services.logind.settings.Login.HandlePowerKey = "ignore";
+  # NixOS already sets reloadIfChanged for logind, so this reloads the unit.
+  systemd.services.systemd-logind.restartTriggers = [
+    config.environment.etc."systemd/logind.conf".source
+  ];
   cantonica.inigoSsh.enable = true;
 
   zramSwap = {

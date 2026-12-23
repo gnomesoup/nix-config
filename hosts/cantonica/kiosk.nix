@@ -134,6 +134,7 @@ let
     # Keep the complete chooser above the 300px keyboard at the Surface's
     # 1368x912 logical resolution. Floating windows do not reflow automatically.
     for_window [app_id="com.mmjo.cantonica.wifi"] floating enable, resize set width 86 ppt height 500 px, move position 7 ppt 12 px
+    bindsym --locked --inhibited --no-repeat XF86PowerOff output eDP-1 power toggle
     bindsym Ctrl+Mod1+w exec ${wifi}/bin/cantonica-wifi
     bindsym Ctrl+Mod1+k exec ${keyboardControl}/bin/cantonica-keyboard
     bindsym Ctrl+Mod1+r exec ${pkgs.systemd}/bin/systemctl --user restart cantonica-browser.service
