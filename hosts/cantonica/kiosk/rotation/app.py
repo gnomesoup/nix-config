@@ -54,7 +54,7 @@ class State:
         if not alive:
             text = "Offline"
         detail = data.get("applied") or "waiting for sensor/output"
-        return dict(text=text, tooltip=f"Rotation: {text} — {detail}",
+        return dict(text=text, alt=text.lower(), tooltip=f"Rotation: {text} — {detail}",
                     **{"class": text.lower()})
 
 

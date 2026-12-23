@@ -55,9 +55,13 @@ let
     builtins.toJSON {
       layer = "top";
       position = "top";
-      height = 64;
+      height = 44;
       exclusive = true;
-      "modules-left" = [ "custom/home" ];
+      "fixed-center" = true;
+      "modules-left" = [
+        "custom/power"
+        "custom/home"
+      ];
       "modules-center" = [ "clock" ];
       "modules-right" = [
         "custom/wifi"
@@ -65,39 +69,60 @@ let
         "custom/rotation"
         "battery"
       ];
+      "custom/power" = {
+        format = "";
+        "tooltip-format" = "Power · Restart only";
+        menu = "on-click";
+        "menu-file" = "${./kiosk/power-menu.xml}";
+        "menu-actions".reboot = "${pkgs.systemd}/bin/systemctl --no-ask-password reboot";
+      };
       "custom/home" = {
-        format = "CANTONICA";
-        tooltip = false;
+        format = "";
+        "tooltip-format" = "Return to Wardrowbe";
         "on-click" = "${homeControl}";
       };
       clock = {
-        format = "{:%a · %H:%M}";
+        format = "{:%A, %B %d, %Y · %H:%M}";
         tooltip = false;
       };
       "custom/wifi" = {
-        format = "Wi-Fi";
-        tooltip = false;
+        format = "";
+        "tooltip-format" = "Wi-Fi settings";
         "on-click" = "${wifi}/bin/cantonica-wifi";
       };
       "custom/keyboard" = {
-        format = "Keyboard";
-        tooltip = false;
+        format = "";
+        "tooltip-format" = "Toggle on-screen keyboard";
         "on-click" = "${keyboardControl}/bin/cantonica-keyboard";
       };
       "custom/rotation" = {
         exec = "${rotation}/bin/cantonica-rotation status";
         "return-type" = "json";
+        format = "{icon}";
+        "format-icons" = {
+          auto = "";
+          locked = "";
+          offline = "";
+        };
         interval = 1;
         "on-click" = "${rotationControl}";
         tooltip = true;
       };
       battery = {
-        format = "{capacity}%";
-        "format-charging" = "{capacity}% +";
+        format = "{icon}";
+        "format-charging" = "{icon} ";
+        "format-plugged" = "{icon} ";
+        "format-icons" = [
+          ""
+          ""
+          ""
+          ""
+          ""
+        ];
+        "tooltip-format" = "Battery · {capacity}%";
         states = {
           critical = 15;
         };
-        tooltip = false;
       };
     }
   );
@@ -121,6 +146,8 @@ let
     output eDP-1 scale 2
     default_border none
     default_floating_border none
+    # Fit both orientations of the built-in panel, leaving room for the bar.
+    floating_maximum_size 872 x 824
     focus_follows_mouse no
     mouse_warping none
     workspace_auto_back_and_forth no
@@ -131,6 +158,8 @@ let
     input type:touch map_to_output eDP-1
     input type:tablet_tool map_to_output eDP-1
     for_window [${browserMatch}] mark --add wardrobe, border none
+    for_window [floating] move position center
+    for_window [app_id="^xdg-desktop-portal-gtk$"] floating enable, resize set width 94 ppt height 88 ppt, move position center, focus
     # Keep the complete chooser above the 300px keyboard at the Surface's
     # 1368x912 logical resolution. Floating windows do not reflow automatically.
     for_window [app_id="com.mmjo.cantonica.wifi"] floating enable, resize set width 86 ppt height 500 px, move position 7 ppt 12 px
@@ -221,6 +250,7 @@ in
   fonts.packages = [
     pkgs.dejavu_fonts
     pkgs.liberation_ttf
+    pkgs.nerd-fonts.symbols-only
   ];
   environment.systemPackages = [
     wifi
@@ -234,6 +264,19 @@ in
 
   security.polkit.enable = true;
   security.polkit.extraConfig = ''
+    polkit.addRule(function(action, subject) {
+      if (subject.user !== "kiosk" ||
+          action.id.indexOf("org.freedesktop.login1.") !== 0) {
+        return;
+      }
+      var operation = action.id.slice("org.freedesktop.login1.".length);
+      if (operation === "reboot" || operation === "reboot-multiple-sessions") {
+        return subject.local && subject.active ? polkit.Result.YES : polkit.Result.NO;
+      }
+      if (/^(reboot|power-off|halt)(-|$)/.test(operation)) {
+        return polkit.Result.NO;
+      }
+    });
     polkit.addRule(function(action, subject) {
       if (subject.user !== "kiosk" ||
           action.id.indexOf("org.freedesktop.NetworkManager.") !== 0) {

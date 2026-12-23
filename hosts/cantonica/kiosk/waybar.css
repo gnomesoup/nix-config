@@ -1,6 +1,6 @@
 * {
   font-family: "DejaVu Sans", sans-serif;
-  font-size: 17px;
+  font-size: 15px;
   border-radius: 0;
   min-height: 0;
 }
@@ -9,17 +9,20 @@ window#waybar {
   color: #272b27;
   border-bottom: 1px solid #d8d4c9;
 }
-#custom-home, #custom-wifi, #custom-keyboard, #custom-rotation, #clock, #battery {
-  min-height: 56px;
-  padding: 0 22px;
-  margin: 3px;
+#custom-power, #custom-home, #custom-wifi, #custom-keyboard, #custom-rotation, #battery {
+  font-family: "Symbols Nerd Font Mono", "DejaVu Sans", sans-serif;
+  font-size: 19px;
+  min-height: 40px;
+  min-width: 44px;
+  padding: 0 4px;
+  margin: 1px 2px;
 }
-#custom-home { font-weight: bold; }
-#custom-wifi, #custom-keyboard, #custom-rotation {
+#custom-power, #custom-home, #custom-wifi, #custom-keyboard, #custom-rotation {
   background: #e8e8dd;
   border-radius: 6px;
 }
-#custom-wifi:hover, #custom-keyboard:hover, #custom-rotation:hover { background: #d9dfcf; }
+#custom-power:hover, #custom-home:hover, #custom-wifi:hover, #custom-keyboard:hover, #custom-rotation:hover { background: #d9dfcf; }
 #clock { color: #65695f; }
-#battery { font-size: 15px; color: #65695f; }
+#battery { color: #65695f; }
 #battery.critical:not(.charging) { color: #9a3326; }
+menuitem { min-height: 44px; padding: 0 12px; }

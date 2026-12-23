@@ -11,6 +11,24 @@ assert cantonica.boot.loader.systemd-boot.enable;
 assert cantonica.boot.loader.systemd-boot.configurationLimit >= 2;
 assert cantonica.boot.loader.efi.canTouchEfiVariables;
 assert cantonica.services.iptsd.enable;
+assert
+  let
+    bar = builtins.fromJSON (
+      builtins.unsafeDiscardStringContext (
+        builtins.readFile cantonica.environment.etc."cantonica/waybar.json".source
+      )
+    );
+  in
+  bar.height == 44
+  && builtins.head bar."modules-left" == "custom/power"
+  && bar."custom/home".format != "CANTONICA"
+  && bar.clock.format == "{:%A, %B %d, %Y · %H:%M}"
+  && bar.battery.format == "{icon}"
+  && bar."custom/rotation".format == "{icon}"
+  && builtins.attrNames bar."custom/power"."menu-actions" == [ "reboot" ];
+assert pkgs.lib.hasInfix
+  ''[app_id="^xdg-desktop-portal-gtk$"] floating enable, resize set width 94 ppt height 88 ppt, move position center, focus''
+  (builtins.readFile cantonica.environment.etc."cantonica/sway.conf".source);
 assert (cantonica.services.logind.settings.Login.HandlePowerKey or null) == "ignore";
 assert cantonica.systemd.services.systemd-logind.reloadIfChanged;
 assert builtins.elem cantonica.environment.etc."systemd/logind.conf".source

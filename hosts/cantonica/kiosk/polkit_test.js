@@ -36,4 +36,16 @@ for (const action of [
   assert.equal(decision(`org.freedesktop.NetworkManager.${action}`, subject('kiosk')), 'no');
 }
 assert.equal(decision('org.freedesktop.systemd1.manage-units', subject('kiosk')), undefined);
+const login1 = action => `org.freedesktop.login1.${action}`;
+for (const action of ['reboot', 'reboot-multiple-sessions']) {
+  assert.equal(decision(login1(action), subject('kiosk')), 'yes');
+  assert.equal(decision(login1(action), subject('kiosk', false)), 'no');
+  assert.equal(decision(login1(action), subject('kiosk', true, false)), 'no');
+  assert.equal(decision(login1(action), subject('mpfammatter')), undefined);
+}
+for (const action of ['power-off', 'power-off-multiple-sessions', 'power-off-ignore-inhibit',
+  'halt', 'halt-multiple-sessions', 'halt-ignore-inhibit', 'reboot-ignore-inhibit']) {
+  assert.equal(decision(login1(action), subject('kiosk')), 'no');
+  assert.equal(decision(login1(action), subject('mpfammatter')), undefined);
+}
 console.log('Kiosk NetworkManager policy checks passed.');
