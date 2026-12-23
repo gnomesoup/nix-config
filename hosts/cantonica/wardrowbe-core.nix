@@ -87,8 +87,10 @@ in
     systemd.tmpfiles.rules = [
       "d ${state} 0700 root root -"
       "d ${state}/secrets 0700 root root -"
-      "d ${state}/postgres 0700 root root -"
-      "d ${state}/redis 0700 root root -"
+      # The image entrypoints take ownership of these bind mounts. Subsequent
+      # tmpfiles runs must not take ownership back from the running containers.
+      "d ${state}/postgres 0700 :root :root -"
+      "d ${state}/redis 0700 :root :root -"
       "d ${state}/uploads 0700 wardrowbe wardrowbe -"
       "d ${state}/rembg-models 0700 wardrowbe wardrowbe -"
     ];

@@ -49,6 +49,13 @@ assert all (c: builtins.match ".*@sha256:[0-9a-f]{64}" c.image != null && c.pull
   builtins.attrValues containers
 );
 assert containers.wardrowbe-postgres.ports == [ ] && containers.wardrowbe-redis.ports == [ ];
+assert contains "d /var/lib/wardrowbe 0700 root root -" cfg.systemd.tmpfiles.rules;
+assert all
+  (name: contains "d /var/lib/wardrowbe/${name} 0700 :root :root -" cfg.systemd.tmpfiles.rules)
+  [
+    "postgres"
+    "redis"
+  ];
 assert containers.wardrowbe-backend.ports == [ "127.0.0.1:18081:8000" ];
 assert containers.wardrowbe-frontend.ports == [ "127.0.0.1:18080:3000" ];
 assert all (
