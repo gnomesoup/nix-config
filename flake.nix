@@ -170,16 +170,19 @@
             cantonica = self.nixosConfigurations.cantonica.config;
           };
 
-          cantonica-access = import ./hosts/cantonica/temporary-access-check.nix {
-            inherit pkgs;
-            cantonica = self.nixosConfigurations.cantonica.config;
-            revoked =
-              (self.nixosConfigurations.cantonica.extendModules {
-                modules = [
-                  { cantonica.temporaryInigoAccess.enable = nixpkgs.lib.mkForce false; }
-                ];
-              }).config;
-          };
+          cantonica-access =
+            let
+              withInigoSsh =
+                enable:
+                (self.nixosConfigurations.cantonica.extendModules {
+                  modules = [ { cantonica.inigoSsh.enable = nixpkgs.lib.mkForce enable; } ];
+                }).config;
+            in
+            import ./hosts/cantonica/access-check.nix {
+              inherit pkgs;
+              cantonica = withInigoSsh true;
+              revoked = withInigoSsh false;
+            };
 
           sops-access = import ./hosts/modules/sops-access-check.nix {
             inherit pkgs;
@@ -380,8 +383,6 @@
       );
 
       packages.x86_64-linux.pi-coding-agent = (mkPkgs "x86_64-linux").pi-coding-agent;
-      packages.x86_64-linux.cantonica-sudoers =
-        self.nixosConfigurations.cantonica.config.environment.etc.sudoers.source;
 
       homeConfigurations = {
         "mpfammatter-linux" = home-manager.lib.homeManagerConfiguration {

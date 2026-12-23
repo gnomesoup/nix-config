@@ -5,7 +5,6 @@
     ./hardware-configuration.nix
     ./kiosk.nix
     ./ssh.nix
-    ./temporary-ssh.nix
     ./wardrowbe-auth.nix
     ./wardrowbe-core.nix
   ];
@@ -64,7 +63,8 @@
 
   # Enroll interactively with `sudo tailscale up`; keep auth keys out of Git.
   services.tailscale.enable = true;
-  cantonica.temporaryInigoAccess.enable = true;
+  services.logind.settings.Login.HandlePowerKey = "suspend";
+  cantonica.inigoSsh.enable = true;
 
   zramSwap = {
     enable = true;

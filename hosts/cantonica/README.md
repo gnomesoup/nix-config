@@ -103,8 +103,8 @@ The generated kernel configuration is checked for IPTS, HID raw access, uinput,
 MEI, NVMe, ext4, and the existing Marvell Wi-Fi driver. These checks do not prove
 the hardware works. The first full kernel build may take a long time. Locally
 built unsigned closures cannot be copied into Cantonica's Nix store by the
-restricted account; the approved rebuild helper builds the committed source on
-the Surface instead, without weakening signature verification or adding trust keys.
+restricted account. Use the owner's normal NixOS rebuild or an approved signed
+cache, without weakening signature verification.
 
 A kernel change requires a real reboot. The systemd-boot menu retains five
 generations; choose the previous stock-kernel generation if the new kernel
@@ -218,74 +218,23 @@ Home Manager's `users/modules/ssh.nix` separately consumes SOPS-managed client
 host configuration. It does not authorize incoming SSH or distribute this
 client's private key; no SOPS change or private-key copy is required here.
 
-## Temporary Inigo access
+## Unprivileged Inigo access
 
-`cantonica.temporaryInigoAccess.enable` enables a temporary `inigo` account
-for the current setup session. That account accepts only Inigo's temporary key,
-only from its current Tailscale address, 100.69.193.7. The key expires for new
-logins at 2026-12-23 05:00:00 UTC. Existing sessions are not killed by key expiry;
-do not use persistent SSH connection multiplexing for this access.
+`cantonica.inigoSsh.enable` authorizes a dedicated, non-expiring public key for
+`inigo` only from Ferrix's Tailscale address (`100.69.193.7`). The key disallows
+PTYs and forwarding. The account has no sudo or wheel membership; its only
+supplementary group is `systemd-journal`, which grants access to system logs.
+The owner SSH policy is unchanged. The previous temporary SSH key and separate
+sudo authorization both expired on December 23, 2026 at 05:00 UTC.
 
-TCP port 22 is opened only on tailscale0, not on Wi-Fi/LAN. Password and root
-logins and SSH forwarding are disabled. Only the root-managed authorized-key
-file is trusted; keys placed in the account's home are ignored. The account
-remains outside wheel. Its systemd-journal membership permits diagnostics without
-sudo; logs and commands must not expose credentials.
-
-The user authorized full passwordless sudo on **Cantonica only**, ending at
-2026-12-23 05:00:00 UTC. A single native sudoers rule replaces the former
-command-specific grant. It allows all commands and run-as users/groups, including
-reboots, with `NOTAFTER=20261223045959Z`: sudo's inclusive timestamp is the last
-second before the deadline. Sudo rejects new invocations after expiry even from
-an SSH session that remains connected. Existing root processes are not killed.
-Full root is administrative trust, not containment against a malicious root
-process changing the policy. Direct root SSH login remains disabled.
-
-The `cantonica-sudoers` package exposes the same parser-validated sudoers file
-used by the NixOS configuration. The administrator can bootstrap it locally,
-without waiting for the kernel build, using:
-
-```sh
-test "$(uname -n)" = cantonica &&
-sudo install -o root -g root -m 0440 -T \
-  "$(nix build --refresh --no-link --print-out-paths \
-    github:gnomesoup/nix-config/main#cantonica-sudoers)" /etc/sudoers
-```
-
-This deliberately replaces the managed sudoers link with the newly generated
-policy. A subsequent authorized NixOS switch restores declarative ownership.
-Do not reboot into the old generation before that switch, since its activation
-would restore the old policy. Verify the grant remotely with `sudo -n id -u`
-before relying on it. Password entry belongs in the local sudo prompt, not chat.
-
-If the temporary SSH key must be replaced, the local administrator can recover
-access without compiling a kernel:
-
-```sh
-cd ~/nix-config && git pull --ff-only
-sudo bash hosts/cantonica/restore-ssh.sh
-```
-
-The helper installs the same restricted public key declared by Nix, refuses
-other hosts and expired access, and prints the existing SSH host fingerprint.
-It replaces the managed key-file link without modifying its Nix store target.
-It does not change sudo or SSH daemon policy. Older built system closures still
-contain their original key; activation of one requires reapplying the helper.
-Keep the private key outside automatically pruned scratch storage until access
-ends; never put it in this repository.
-
-The optional `cantonica-switch` command remains a convenience for rebuilding
-the fixed repository with `--refresh`, lock-file writes disabled, and conservative
-resource limits; it is no longer the sudo authorization boundary. Prefer an
-immutable revision when a deployment must use an exact reviewed snapshot.
-
-For early revocation, set `cantonica.temporaryInigoAccess.enable = false`, rebuild,
-and have the administrator run `sudo loginctl terminate-user inigo` to end any
-existing sessions. Disabling removes Inigo's managed key, SSH allowlist entry,
-sudo rule and switch helper. Administrator SSH and its Tailnet-only firewall
-opening remain available. With mutable users the local account/home may remain;
-delete those only if explicitly desired. Update the
-active-access assertions in check.nix when retiring the temporary access.
+To revoke access, set `cantonica.inigoSsh.enable = false` and switch. Have the
+administrator terminate any remaining sessions with `sudo loginctl terminate-user
+inigo`. The managed key and SSH allowlist entry are removed; the owner's access
+and the Tailnet-only firewall opening remain. With mutable users, the local
+account and home may remain. Booting or switching to a generation that still
+contains the key will restore its authorization. If revocation must survive
+rollback, also block Ferrix's access to Cantonica TCP/22 in the tailnet policy
+until every retained rollback generation uses the revoked policy.
 
 ## Target appliance
 

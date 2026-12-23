@@ -11,6 +11,7 @@ assert cantonica.boot.loader.systemd-boot.enable;
 assert cantonica.boot.loader.systemd-boot.configurationLimit >= 2;
 assert cantonica.boot.loader.efi.canTouchEfiVariables;
 assert cantonica.services.iptsd.enable;
+assert (cantonica.services.logind.settings.Login.HandlePowerKey or null) == "suspend";
 assert cantonica.hardware.sensor.iio.enable;
 assert cantonica.systemd.user.services.cantonica-rotation.unitConfig.ConditionUser == "kiosk";
 assert cantonica.systemd.user.services.cantonica-rotation.serviceConfig.Restart == "always";
@@ -81,11 +82,7 @@ assert cantonica.services.openssh.enable;
 assert !cantonica.services.openssh.openFirewall;
 assert !cantonica.services.openssh.authorizedKeysInHomedir;
 assert cantonica.services.openssh.authorizedKeysFiles == [ "/etc/ssh/authorized_keys.d/%u" ];
-assert
-  pkgs.lib.sort builtins.lessThan cantonica.services.openssh.settings.AllowUsers == [
-    "inigo"
-    "mpfammatter"
-  ];
+
 assert
   cantonica.users.users.mpfammatter.openssh.authorizedKeys.keys == [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOu2COveGGxh3FJkx2bWG1VCK5kBPxIwOOb7G6xjcIO8 mpfammatter@exegol.local"
@@ -99,15 +96,7 @@ assert !cantonica.services.openssh.settings.KbdInteractiveAuthentication;
 assert cantonica.services.openssh.settings.DisableForwarding;
 assert builtins.elem 22 cantonica.networking.firewall.interfaces.tailscale0.allowedTCPPorts;
 assert !(builtins.elem 22 cantonica.networking.firewall.allowedTCPPorts);
-assert cantonica.users.users.inigo.extraGroups == [ "systemd-journal" ];
-assert !(builtins.elem "wheel" cantonica.users.users.inigo.extraGroups);
-assert !(builtins.any (rule: builtins.elem "inigo" rule.users) cantonica.security.sudo.extraRules);
-assert pkgs.lib.hasInfix "inigo cantonica=(ALL:ALL) NOTAFTER=20261223045959Z NOPASSWD: ALL"
-  cantonica.security.sudo.extraConfig;
-assert builtins.length cantonica.users.users.inigo.openssh.authorizedKeys.keys == 1;
-assert pkgs.lib.hasPrefix "restrict,from=\"100.69.193.7\",expiry-time=\"20261223050000Z\" " (
-  builtins.head cantonica.users.users.inigo.openssh.authorizedKeys.keys
-);
+
 assert builtins.elem "flakes" cantonica.nix.settings.experimental-features;
 assert builtins.elem "nix-command" cantonica.nix.settings.experimental-features;
 assert builtins.elem pkgs.git cantonica.environment.systemPackages;
@@ -144,20 +133,18 @@ pkgs.runCommand "cantonica-base-check"
     );
     GRAPHICAL_SESSION_TARGET = "${cantonica.systemd.package}/example/systemd/user/graphical-session.target";
     KERNEL_CONFIG = cantonica.boot.kernelPackages.kernel.configfile;
-    RECOVERY_DIR = ./.;
     inherit keyboardPackage;
     inherit rotationPackage;
-    temporarySwitchCheck = import ./temporary-switch-check.nix { inherit pkgs; };
   }
   ''
-    test -e "$temporarySwitchCheck"
+
     test -x "$keyboardPackage/bin/wvkbd-mobintl"
     test -x "$rotationPackage/bin/cantonica-rotation"
     node ${./kiosk/polkit_test.js}
     python ${./kiosk/session_test.py} -v
     python ${./kiosk/browser_target_test.py} -v
     python ${./kiosk/kernel_config_test.py} -v
-    python ${./restore_ssh_test.py} -v
+
     test -s "$WARDROWBE_CORE_CHECK"
     test -s "$WARDROWBE_AUTH_CHECK"
     export PYTHONDONTWRITEBYTECODE=1
