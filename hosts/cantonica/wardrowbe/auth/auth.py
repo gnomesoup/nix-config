@@ -10,9 +10,12 @@ import re
 import secrets
 import stat
 import sys
+import tempfile
 from contextlib import contextmanager
 from typing import TypeGuard
 from argon2 import PasswordHasher, Type, extract_parameters
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 
 SECRET_NAMES = ('jwt', 'storage', 'session')
@@ -165,6 +168,34 @@ def bootstrap(secret_path, user_path, owner=None):
         write_private(sfd, 'initialized', '1\n')
 
 
+def bootstrap_oidc(secret_path):
+    target = Path(secret_path) / 'oidc'
+    with locked(secret_path) as parent:
+        if not os.path.lexists(target):
+            with tempfile.TemporaryDirectory(prefix='.oidc-', dir=secret_path) as temporary:
+                pending = Path(temporary) / 'pending'
+                fd = directory(pending)
+                try:
+                    key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+                    pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                            serialization.NoEncryption())
+                    write_private(fd, 'signing-key.pem', pem.decode('ascii'))
+                    write_private(fd, 'hmac', secrets.token_hex(32) + '\n')
+                    os.rename(pending, target)
+                    os.fsync(parent)
+                finally:
+                    os.close(fd)
+        fd = directory(target)
+        try:
+            key = serialization.load_pem_private_key(read_private(fd, 'signing-key.pem').encode(), None)
+            if not isinstance(key, rsa.RSAPrivateKey) or key.key_size < 2048:
+                raise ValueError('invalid OIDC signing key')
+            if not re.fullmatch(r'[0-9a-f]{64}\n', read_private(fd, 'hmac')):
+                raise ValueError('invalid OIDC HMAC secret')
+        finally:
+            os.close(fd)
+
+
 def set_password(secret_path, user_path, password, owner=None, *, username, create=False, email=None):
     validate_username(username)
     if create and not valid_email(email):
@@ -235,7 +266,7 @@ def render_header(state_path, runtime_path):
 
 def main():
     parser = argparse.ArgumentParser(description='Wardrowbe local authentication administration', allow_abbrev=False)
-    parser.add_argument('action', choices=['bootstrap', 'has-users', 'password', 'render-header'])
+    parser.add_argument('action', choices=['bootstrap', 'bootstrap-oidc', 'has-users', 'password', 'render-header'])
     parser.add_argument('username', nargs='?')
     parser.add_argument('--add', action='store_true', help='Explicitly create an additional account')
     parser.add_argument('--set-email', action='store_true', help='Update the email of an existing account')
@@ -256,6 +287,8 @@ def main():
         raise ValueError('run as root')
     if args.action == 'bootstrap':
         bootstrap(DEFAULT_SECRETS, DEFAULT_USERS, pwd.getpwnam('authelia-wardrowbe').pw_uid)
+    elif args.action == 'bootstrap-oidc':
+        bootstrap_oidc(DEFAULT_SECRETS)
 
     elif args.action == 'password':
         owner = pwd.getpwnam('authelia-wardrowbe').pw_uid

@@ -26,6 +26,23 @@ def seed(auth, root):
 
 
 class AuthTests(unittest.TestCase):
+    def test_oidc_keys_are_private_stable_and_partial_state_is_refused(self):
+        auth = load()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'auth'
+            auth.bootstrap_oidc(root)
+            paths = [root / 'oidc' / name for name in ('hmac', 'signing-key.pem')]
+            before = [p.read_bytes() for p in paths]
+            auth.bootstrap_oidc(root)
+            self.assertTrue(before == [p.read_bytes() for p in paths])
+            self.assertEqual((root / 'oidc').stat().st_mode & 0o777, 0o700)
+            self.assertTrue(all(p.stat().st_mode & 0o777 == 0o600 for p in paths))
+            paths[0].unlink()
+            with self.assertRaises(FileNotFoundError):
+                auth.bootstrap_oidc(root)
+            self.assertFalse(paths[0].exists())
+            self.assertTrue(paths[1].read_bytes() == before[1])
+
     def test_fresh_bootstrap_does_not_create_any_user(self):
         auth = load()
         with tempfile.TemporaryDirectory() as tmp:

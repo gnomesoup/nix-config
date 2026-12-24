@@ -135,6 +135,8 @@ in
           cmd = [
             "uvicorn"
             "app.main:app"
+            # Mobile OIDC callback query strings carry authorization codes.
+            "--no-access-log"
             "--host"
             "0.0.0.0"
             "--port"

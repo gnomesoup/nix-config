@@ -40,6 +40,22 @@ neither is enabled by this module alone.
   sign out and back in through the browser and verify the address and existing closet.
   Changes are locked and atomic, and Authelia watches the database for updates.
 
+## Native iOS sign-in
+
+- The app's server URL is `https://wardrobe-api.mmjo.com`. Kamino must route this
+  hostname to Cantonica's existing HTTPS upstream, preserving the HTTP Host and
+  verifying the Tailnet certificate with the existing upstream SNI. Only
+  `/api/v1/` is served there; do not attach browser ForwardAuth to this router.
+  Omit callback query strings from ingress access logs.
+- `https://wardrobe.mmjo.com/authelia` is the issuer. The `wardrowbe-ios` public
+  client requires Authorization Code with S256 PKCE and uses the exact callback
+  `https://wardrobe-api.mmjo.com/api/v1/auth/mobile-callback`. The keys are
+  generated on Cantonica and held outside the Nix store. Existing browser and
+  offline kiosk login remain on their original hosts.
+- After deploying, verify discovery, mobile `/api/v1/auth/config`, rejection of
+  an unauthenticated protected API request, and fresh browser login. Confirm the
+  browser shows the expected email and existing closet before native sign-in.
+
 ## Persistent credentials and ordering
 
 - Core state `/var/lib/wardrowbe/secrets/state.json` remains authoritative. The

@@ -8,6 +8,9 @@ let
   cfg = config.cantonica.wardrowbe.auth;
   host = "cantonica.tailbb897.ts.net";
   publicHost = "wardrobe.mmjo.com";
+  mobileHost = "wardrobe-api.mmjo.com";
+  mobileClient = "wardrowbe-ios";
+  oidcDirectory = "/var/lib/wardrowbe/auth/oidc";
   hosts = [
     host
     publicHost
@@ -64,6 +67,13 @@ let
     include /run/credentials/nginx.service/wardrowbe-header.conf;
     ${proxyHeaders host}
   '';
+  stripIdentity = ''
+    proxy_set_header Remote-User "";
+    proxy_set_header Remote-Email "";
+    proxy_set_header Remote-Name "";
+    proxy_set_header Remote-Groups "";
+    proxy_set_header X-Forward-Auth-Secret "";
+  '';
   hardened = {
     Type = "oneshot";
     User = "root";
@@ -111,6 +121,8 @@ in
         jwtSecretFile = "/var/lib/wardrowbe/auth/jwt";
         storageEncryptionKeyFile = "/var/lib/wardrowbe/auth/storage";
         sessionSecretFile = "/var/lib/wardrowbe/auth/session";
+        oidcHmacSecretFile = "${oidcDirectory}/hmac";
+        oidcIssuerPrivateKeyFile = "${oidcDirectory}/signing-key.pem";
       };
       settings = {
         log.level = "warn";
@@ -152,12 +164,56 @@ in
           }
         ) hosts;
         storage.local.path = "/var/lib/authelia-wardrowbe/db.sqlite3";
+        identity_providers.oidc = {
+          authorization_policies.wardrowbe = {
+            default_policy = "deny";
+            rules = [
+              {
+                subject = "group:wardrowbe";
+                policy = "one_factor";
+              }
+            ];
+          };
+          claims_policies.wardrowbe.id_token = [
+            "email"
+            "email_verified"
+            "name"
+          ];
+          clients = [
+            {
+              client_id = mobileClient;
+              client_name = "Wardrowbe Mobile";
+              public = true;
+              authorization_policy = "wardrowbe";
+              claims_policy = "wardrowbe";
+              require_pkce = true;
+              pkce_challenge_method = "S256";
+              token_endpoint_auth_method = "none";
+              redirect_uris = [ "https://${mobileHost}/api/v1/auth/mobile-callback" ];
+              scopes = [
+                "openid"
+                "email"
+                "profile"
+                "offline_access"
+              ];
+              grant_types = [
+                "authorization_code"
+                "refresh_token"
+              ];
+              response_types = [ "code" ];
+            }
+          ];
+        };
         notifier.filesystem.filename = "/var/lib/authelia-wardrowbe/notifications.txt";
         ntp.disable_startup_check = true;
       };
     };
 
     virtualisation.oci-containers.containers = {
+      wardrowbe-backend.environment = {
+        OIDC_ISSUER_URL = "https://${publicHost}/authelia";
+        OIDC_CLIENT_ID = mobileClient;
+      };
       wardrowbe-frontend.environment = {
         APP_URL = origin;
         FORWARD_AUTH_LOGOUT_URL = logoutUrl host;
@@ -183,73 +239,100 @@ in
 
     services.nginx = {
       enable = true;
-      virtualHosts = lib.genAttrs hosts (
-        host:
+      virtualHosts =
         let
-          origin = "https://${host}";
-        in
-        {
-          onlySSL = true;
-          listen = [
+          browserHosts = lib.genAttrs hosts (
+            host:
+            let
+              origin = "https://${host}";
+            in
             {
-              addr = "0.0.0.0";
-              port = 443;
-              ssl = true;
-            }
-            {
-              addr = "[::]";
-              port = 443;
-              ssl = true;
-            }
-          ];
-          # Runtime copies are readable only by nginx; root's authoritative key
-          # remains 0600. Unlike LoadCredential copies these can refresh on reload.
-          sslCertificate = "/run/wardrowbe-tls/cert.pem";
-          sslCertificateKey = "/run/wardrowbe-tls/key.pem";
-          extraConfig = ''
-            client_max_body_size 20m;
-            # Only Kamino may supply the client address through Traefik. Other
-            # Tailnet peers cannot spoof it by sending X-Forwarded-For themselves.
-            set_real_ip_from 100.78.62.127;
-            set_real_ip_from fd7a:115c:a1e0::4d01:3e83;
-            real_ip_header X-Forwarded-For;
-            real_ip_recursive off;
-          '';
-          locations = {
-            "= /authelia".return = "301 /authelia/";
-            "^~ /authelia/" = {
-              proxyPass = "http://127.0.0.1:9091";
+              onlySSL = true;
+              listen = [
+                {
+                  addr = "0.0.0.0";
+                  port = 443;
+                  ssl = true;
+                }
+                {
+                  addr = "[::]";
+                  port = 443;
+                  ssl = true;
+                }
+              ];
+              # Runtime copies are readable only by nginx; root's authoritative key
+              # remains 0600. Unlike LoadCredential copies these can refresh on reload.
+              sslCertificate = "/run/wardrowbe-tls/cert.pem";
+              sslCertificateKey = "/run/wardrowbe-tls/key.pem";
               extraConfig = ''
-                ${proxyHeaders host}
-                proxy_set_header Remote-User "";
-                proxy_set_header Remote-Email "";
-                proxy_set_header Remote-Name "";
-                proxy_set_header Remote-Groups "";
-                proxy_set_header X-Forward-Auth-Secret "";
+                client_max_body_size 20m;
+                # Only Kamino may supply the client address through Traefik. Other
+                # Tailnet peers cannot spoof it by sending X-Forwarded-For themselves.
+                set_real_ip_from 100.78.62.127;
+                set_real_ip_from fd7a:115c:a1e0::4d01:3e83;
+                real_ip_header X-Forwarded-For;
+                real_ip_recursive off;
               '';
-            };
-            "= /internal/authelia/authz".extraConfig = ''
-              internal;
-              proxy_pass http://127.0.0.1:9091/authelia/api/authz/auth-request;
-              proxy_pass_request_body off;
-              proxy_set_header Content-Length "";
-              proxy_set_header X-Original-Method $request_method;
-              proxy_set_header X-Original-URL ${origin}$request_uri;
-              proxy_set_header X-Forwarded-For $remote_addr;
-              proxy_set_header Cookie $http_cookie;
-              proxy_set_header Authorization "";
-            '';
-            "/" = {
-              proxyPass = "http://127.0.0.1:${if host == publicHost then "18082" else "18080"}";
-              extraConfig = authenticated host;
-            };
-            "^~ /api/v1/" = {
-              proxyPass = "http://127.0.0.1:18081";
-              extraConfig = authenticated host + "proxy_read_timeout 600s;";
+              locations = {
+                "= /authelia".return = "301 /authelia/";
+                "^~ /authelia/" = {
+                  proxyPass = "http://127.0.0.1:9091";
+                  extraConfig = ''
+                    ${proxyHeaders host}
+                    proxy_set_header Remote-User "";
+                    proxy_set_header Remote-Email "";
+                    proxy_set_header Remote-Name "";
+                    proxy_set_header Remote-Groups "";
+                    proxy_set_header X-Forward-Auth-Secret "";
+                  '';
+                };
+                "= /internal/authelia/authz".extraConfig = ''
+                  internal;
+                  proxy_pass http://127.0.0.1:9091/authelia/api/authz/auth-request;
+                  proxy_pass_request_body off;
+                  proxy_set_header Content-Length "";
+                  proxy_set_header X-Original-Method $request_method;
+                  proxy_set_header X-Original-URL ${origin}$request_uri;
+                  proxy_set_header X-Forwarded-For $remote_addr;
+                  proxy_set_header Cookie $http_cookie;
+                  proxy_set_header Authorization "";
+                '';
+                "/" = {
+                  proxyPass = "http://127.0.0.1:${if host == publicHost then "18082" else "18080"}";
+                  extraConfig = authenticated host;
+                };
+                "^~ /api/v1/" = {
+                  proxyPass = "http://127.0.0.1:18081";
+                  extraConfig = authenticated host + "proxy_read_timeout 600s;";
+                };
+              };
+            }
+          );
+        in
+        browserHosts
+        // {
+          ${mobileHost} = {
+            inherit (browserHosts.${publicHost})
+              onlySSL
+              listen
+              sslCertificate
+              sslCertificateKey
+              extraConfig
+              ;
+            locations = {
+              "/".return = "404";
+              "^~ /api/v1/" = {
+                proxyPass = "http://127.0.0.1:18081";
+                extraConfig = ''
+                  ${proxyHeaders mobileHost}
+                  ${stripIdentity}
+                  proxy_read_timeout 600s;
+                  access_log off;
+                '';
+              };
             };
           };
-        }
-      );
+        };
     };
 
     systemd.services = {
@@ -278,7 +361,10 @@ in
         ];
         serviceConfig = hardened // {
           RemainAfterExit = true;
-          ExecStart = "${helper} bootstrap";
+          ExecStart = [
+            "${helper} bootstrap"
+            "${helper} bootstrap-oidc"
+          ];
           ReadWritePaths = [
             "/var/lib/wardrowbe/auth"
             "/var/lib/authelia-wardrowbe"

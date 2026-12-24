@@ -28,6 +28,9 @@ let
   disabled = evaluate false;
   v = c.services.nginx.virtualHosts."cantonica.tailbb897.ts.net";
   public = c.services.nginx.virtualHosts."wardrobe.mmjo.com";
+  mobile = c.services.nginx.virtualHosts."wardrobe-api.mmjo.com";
+  oidc = c.services.authelia.instances.wardrowbe.settings.identity_providers.oidc;
+  client = builtins.head oidc.clients;
   containers = c.virtualisation.oci-containers.containers;
   s = c.systemd.services;
   has = builtins.elem;
@@ -47,6 +50,21 @@ assert builtins.length v.listen == 2;
 assert v.locations."^~ /api/v1/".proxyPass == "http://127.0.0.1:18081";
 assert v.locations."/".proxyPass == "http://127.0.0.1:18080";
 assert public.onlySSL;
+assert mobile.onlySSL;
+assert mobile.locations."/".return == "404";
+assert mobile.locations."^~ /api/v1/".proxyPass == "http://127.0.0.1:18081";
+assert lib.hasInfix ''proxy_set_header X-Forward-Auth-Secret "";''
+  mobile.locations."^~ /api/v1/".extraConfig;
+assert !(lib.hasInfix "auth_request" mobile.locations."^~ /api/v1/".extraConfig);
+assert
+  containers.wardrowbe-backend.environment.OIDC_ISSUER_URL == "https://wardrobe.mmjo.com/authelia";
+assert containers.wardrowbe-backend.environment.OIDC_CLIENT_ID == client.client_id;
+assert has "--no-access-log" containers.wardrowbe-backend.cmd;
+assert client.public && client.require_pkce && client.pkce_challenge_method == "S256";
+assert client.token_endpoint_auth_method == "none";
+assert client.redirect_uris == [ "https://wardrobe-api.mmjo.com/api/v1/auth/mobile-callback" ];
+assert client.authorization_policy == "wardrowbe";
+assert oidc.authorization_policies.wardrowbe.default_policy == "deny";
 assert public.locations."/".proxyPass == "http://127.0.0.1:18082";
 assert
   containers.wardrowbe-frontend.environment.NEXTAUTH_URL == "https://cantonica.tailbb897.ts.net";

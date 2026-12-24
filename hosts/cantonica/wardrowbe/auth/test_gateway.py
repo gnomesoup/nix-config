@@ -103,6 +103,10 @@ class GatewayTests(unittest.TestCase):
         settings["storage"]["local"]["path"] = str(cls.root / "db.sqlite3")
         settings["storage"]["encryption_key"] = secrets.token_hex(32)
         settings["session"]["secret"] = secrets.token_hex(32)
+        oidc = settings["identity_providers"]["oidc"]
+        oidc["hmac_secret"] = secrets.token_hex(32)
+        oidc["jwks"] = [{"key": key.private_bytes(serialization.Encoding.PEM,
+                       serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()}]
         settings["identity_validation"] = {"reset_password": {"jwt_secret": secrets.token_hex(32)}}
         settings["notifier"]["filesystem"]["filename"] = str(cls.root / "notifications.txt")
         (cls.root / "users.yml").write_text(json.dumps({"users": {"gateway-user": {
@@ -244,6 +248,37 @@ class GatewayTests(unittest.TestCase):
             with self.assertRaises(ssl.SSLCertVerificationError):
                 with self.tls.wrap_socket(raw, server_hostname=HOSTS[1]):
                     pass
+
+    def test_mobile_route_only_proxies_api_and_preserves_bearer_without_proxy_identity(self):
+        host = "wardrobe-api.mmjo.com"
+        server = self.servers[18081]
+        for path in ("/", "/api/auth/session", "/authelia/"):
+            self.assertEqual(self.request(host, path)[0], 404)
+        before = len(server.records)
+        status, _, body = self.request(host, "/api/v1/auth/config", headers=self.forged())
+        self.assertEqual((status, body), (200, b"api"))
+        self.assertEqual(len(server.records), before + 1)
+        path, headers = server.records[-1]
+        self.assertEqual(path, "/api/v1/auth/config")
+        upstream = {k.lower(): v for k, v in headers.items()}
+        self.assertTrue(upstream.get("authorization") == self.bearer)
+        self.assertEqual(upstream.get("host"), host)
+        self.assertNotIn("x-forward-auth-secret", upstream)
+        self.assertFalse(any(k.startswith("remote-") for k in upstream))
+
+    def test_mobile_issuer_discovery(self):
+        host = HOSTS[1]
+        issuer = f"https://{host}/authelia"
+        status, _, body = self.request(host, "/authelia/.well-known/openid-configuration")
+        self.assertEqual(status, 200)
+        discovery = json.loads(body)
+        self.assertEqual(discovery["issuer"], issuer)
+        self.assertIn("S256", discovery["code_challenge_methods_supported"])
+        for endpoint in ("authorization_endpoint", "token_endpoint", "jwks_uri"):
+            self.assertTrue(discovery[endpoint].startswith(issuer + "/"))
+        status, _, body = self.request(host, urlsplit(discovery["jwks_uri"]).path)
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(body)["keys"])
 
     def test_password_session_routing_headers_and_client_ip(self):
         for host in HOSTS:
