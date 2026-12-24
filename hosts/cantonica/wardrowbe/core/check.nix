@@ -111,7 +111,7 @@ assert all (
     ]
   && c.environment.PUID == "984"
   && c.environment.PGID == "984"
-  && c.environment.AI_BASE_URL == "https://ksp-d050.tailbb897.ts.net:8444/v1"
+  && c.environment.AI_BASE_URL == "http://ksp-d050:8444/v1"
   && c.environment.AI_REASONING_EFFORT == "none"
   && c.environment.AI_TAGGING_CONCURRENCY == "1"
   && c.environment.IMAGE_WORKER_CONCURRENCY == "1"

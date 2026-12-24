@@ -78,9 +78,10 @@ together before upgrades. Cached images and a valid cached TLS certificate are
 required for an offline boot. Certificate renewal is best-effort and must not
 start Nginx from inside its own bootstrap dependency.
 
-Ollama runs off-host through `https://ksp-d050.tailbb897.ts.net:8444/v1`, using
-`qwen3.5:9b` for images and text with one tagging job at a time. AI reachability
-does not gate local startup. Uploads can skip AI; enabled AI jobs can fail after
+Ollama runs off-host through `http://ksp-d050:8444/v1` using Tailscale Serve.
+Use the short MagicDNS name: Ollama rejects the full `.ts.net` Host header.
+Inference uses `qwen3.5:9b` for images and text, one tagging job at a time. AI
+reachability does not gate local startup. Uploads can skip AI; enabled AI jobs can fail after
 retries if the Windows host is unavailable, rather than remaining queued forever.
 Actual upload/tagging, local password login/logout, memory use and disconnected
 reboot acceptance remain deployment checks, not conclusions from module tests.

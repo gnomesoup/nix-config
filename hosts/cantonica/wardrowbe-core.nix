@@ -22,7 +22,8 @@ let
     ];
     REDIS_URL = "redis://wardrowbe-redis:6379/0";
     STORAGE_PATH = "/data/uploads";
-    AI_BASE_URL = "https://ksp-d050.tailbb897.ts.net:8444/v1";
+    # Ollama accepts the short MagicDNS Host, not the Serve FQDN.
+    AI_BASE_URL = "http://ksp-d050:8444/v1";
     AI_VISION_MODEL = "qwen3.5:9b";
     AI_TEXT_MODEL = "qwen3.5:9b";
     AI_REASONING_EFFORT = "none";
