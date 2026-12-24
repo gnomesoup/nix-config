@@ -150,6 +150,8 @@ in
             }
           ];
         };
+        session.remember_me = "185d";
+        session.redis.host = config.services.redis.servers.wardrowbe-sessions.unixSocket;
         session.cookies = map (
           host:
           let
@@ -207,6 +209,16 @@ in
         notifier.filesystem.filename = "/var/lib/authelia-wardrowbe/notifications.txt";
         ntp.disable_startup_check = true;
       };
+    };
+
+    # Keep browser sessions separate from Wardrowbe's job queue. Only the
+    # Authelia group can reach this socket; neither TCP nor the firewall opens.
+    services.redis.servers.wardrowbe-sessions = {
+      enable = true;
+      port = 0;
+      group = "authelia-wardrowbe";
+      appendOnly = true;
+      appendFsync = "everysec";
     };
 
     virtualisation.oci-containers.containers = {
@@ -387,10 +399,16 @@ in
         };
       };
       authelia-wardrowbe = {
-        requires = [ "wardrowbe-auth-bootstrap.service" ];
+        requires = [
+          "wardrowbe-auth-bootstrap.service"
+          "redis-wardrowbe-sessions.service"
+        ];
         # Filesystem notifier and local file auth need no network-online target.
         wants = lib.mkForce [ ];
-        after = lib.mkForce [ "wardrowbe-auth-bootstrap.service" ];
+        after = lib.mkForce [
+          "wardrowbe-auth-bootstrap.service"
+          "redis-wardrowbe-sessions.service"
+        ];
         # Authelia's file provider will not start with zero users.
         serviceConfig.ExecCondition = "${helper} has-users";
       };

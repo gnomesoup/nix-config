@@ -9,6 +9,7 @@ adapted; application backends are recording HTTP stubs. No production access.
 import base64
 import copy
 import datetime
+from email.utils import parsedate_to_datetime
 import http.client
 import http.cookies
 import http.server
@@ -51,8 +52,9 @@ class GatewayTests(unittest.TestCase):
             raise unittest.SkipTest("WARDROWBE_GATEWAY_FIXTURE not supplied")
         cls.nginx = shutil.which("nginx")
         cls.authelia = shutil.which("authelia")
-        if not cls.nginx or not cls.authelia:
-            raise RuntimeError("fixture supplied but nginx/authelia unavailable")
+        redis = shutil.which("redis-server")
+        if not cls.nginx or not cls.authelia or not redis:
+            raise RuntimeError("fixture supplied but nginx, authelia, or redis unavailable")
         from argon2 import PasswordHasher
         from cryptography import x509
         from cryptography.hazmat.primitives import hashes, serialization
@@ -103,6 +105,11 @@ class GatewayTests(unittest.TestCase):
         settings["storage"]["local"]["path"] = str(cls.root / "db.sqlite3")
         settings["storage"]["encryption_key"] = secrets.token_hex(32)
         settings["session"]["secret"] = secrets.token_hex(32)
+        cls.redis_socket = cls.root / "redis.sock"
+        settings["session"]["redis"]["host"] = str(cls.redis_socket)
+        cls.redis_args = [redis, "--port", "0", "--unixsocket", str(cls.redis_socket),
+                          "--unixsocketperm", "660", "--dir", str(cls.root),
+                          "--appendonly", "yes", "--appendfsync", "everysec"]
         oidc = settings["identity_providers"]["oidc"]
         oidc["hmac_secret"] = secrets.token_hex(32)
         oidc["jwks"] = [{"key": key.private_bytes(serialization.Encoding.PEM,
@@ -134,7 +141,9 @@ class GatewayTests(unittest.TestCase):
         config = config.replace("http {", "http {\n" + runtime, 1)
         (cls.root / "logs").mkdir()
         (cls.root / "nginx.conf").write_text(config)
-        cls.start([cls.authelia, "--config", str(cls.root / "authelia.yml")], "authelia")
+        cls.authelia_args = [cls.authelia, "--config", str(cls.root / "authelia.yml")]
+        cls.start_redis()
+        cls.start(cls.authelia_args, "authelia")
         cls.wait_port(cls.auth_port)
         cls.start([cls.nginx, "-e", str(cls.root / "nginx-error.log"), "-p", str(cls.root) + "/", "-c", str(cls.root / "nginx.conf")], "nginx")
         cls.wait_port(cls.gateway_port)
@@ -144,6 +153,21 @@ class GatewayTests(unittest.TestCase):
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             return sock.getsockname()[1]
+
+    @classmethod
+    def start_redis(cls):
+        cls.start(cls.redis_args, "redis")
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if cls.processes[-1].poll() is not None:
+                break
+            with socket.socket(socket.AF_UNIX) as sock:
+                try:
+                    sock.connect(str(cls.redis_socket))
+                    return
+                except OSError:
+                    time.sleep(0.05)
+        raise RuntimeError("session Redis failed to start")
 
     @classmethod
     def start(cls, args, name):
@@ -205,10 +229,10 @@ class GatewayTests(unittest.TestCase):
         rd = parse_qs(target.query).get("rd", [""])[0]
         self.assertTrue(rd.startswith(f"https://{host}/"), "return URL must retain origin")
 
-    def login(self, host):
+    def login(self, host, remember=False):
         status, headers, _ = self.request(host, "/authelia/api/firstfactor", method="POST", payload={
             "username": "gateway-user", "password": self.password,
-            "keepMeLoggedIn": False, "targetURL": f"https://{host}/"})
+            "keepMeLoggedIn": remember, "targetURL": f"https://{host}/"})
         self.assertTrue(status == 200, "synthetic password login must succeed")
         jar = http.cookies.SimpleCookie()
         for name, value in headers:
@@ -218,6 +242,15 @@ class GatewayTests(unittest.TestCase):
         morsel = jar["wardrowbe_auth"]
         self.assertTrue(morsel["domain"].lstrip(".") == host, "cookie must match origin")
         self.assertTrue(bool(morsel["secure"]) and bool(morsel["httponly"]), "cookie must be secure and HttpOnly")
+        if remember:
+            expiry = parsedate_to_datetime(morsel["expires"])
+            remaining = expiry - datetime.datetime.now(datetime.timezone.utc)
+            self.assertLess(abs(remaining - datetime.timedelta(days=185)), datetime.timedelta(seconds=30))
+        else:
+            if morsel["expires"]:
+                remaining = parsedate_to_datetime(morsel["expires"]) - datetime.datetime.now(datetime.timezone.utc)
+                self.assertLessEqual(remaining, datetime.timedelta(hours=1, seconds=30))
+            self.assertLessEqual(int(morsel["max-age"] or 0), 3600)
         return "wardrowbe_auth=" + morsel.value
 
     def forged(self):
@@ -301,6 +334,22 @@ class GatewayTests(unittest.TestCase):
                                               ("host", host), ("x-forwarded-host", host), ("x-forwarded-proto", "https"),
                                               ("x-forwarded-for", expected_ip), ("x-real-ip", expected_ip)):
                             self.assertTrue(h.get(key) == expected, "gateway header replacement failed: " + key)
+
+    def test_remember_me_survives_service_restart(self):
+        host = HOSTS[0]
+        cookie = self.login(host, remember=True)
+        self.assertEqual(self.request(host, cookie=cookie)[0], 200)
+        cls = type(self)
+        # Leave Nginx running. Restart the identity provider and Redis from disk.
+        redis, authelia = cls.processes[-3:-1]
+        for process in (authelia, redis):
+            process.terminate()
+            self.assertEqual(process.wait(timeout=10), 0)
+            cls.processes.remove(process)
+        cls.start_redis()
+        cls.start(cls.authelia_args, "authelia")
+        cls.wait_port(cls.auth_port)
+        self.assertEqual(self.request(host, cookie=cookie)[0], 200)
 
     def test_logout_invalidates_only_host_session(self):
         sessions = {host: self.login(host) for host in HOSTS}

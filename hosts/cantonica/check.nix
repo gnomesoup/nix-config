@@ -132,6 +132,7 @@ pkgs.runCommand "cantonica-base-check"
       pkgs.nginx
       pkgs.nodejs
       pkgs.openssh
+      cantonica.services.redis.package
       (pkgs.python3.withPackages (ps: [
         ps.argon2-cffi
         ps.cryptography

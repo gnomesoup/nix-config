@@ -118,6 +118,20 @@ assert has "wardrowbe-auth-header.service" s.nginx.requires;
 assert has "wardrowbe-tls-bootstrap.service" s.nginx.requires;
 assert !(has "nginx.service" s.wardrowbe-tls-renew.requires);
 assert !(has "network-online.target" s.authelia-wardrowbe.wants);
+assert
+  let
+    redis = c.services.redis.servers.wardrowbe-sessions;
+    session = c.services.authelia.instances.wardrowbe.settings.session;
+  in
+  session.remember_me == "185d"
+  && session.redis.host == "/run/redis-wardrowbe-sessions/redis.sock"
+  && redis.port == 0
+  && redis.unixSocketPerm == 660
+  && redis.group == s.authelia-wardrowbe.serviceConfig.Group
+  && !redis.openFirewall
+  && redis.appendOnly
+  && has "redis-wardrowbe-sessions.service" s.authelia-wardrowbe.after
+  && has "redis-wardrowbe-sessions.service" s.authelia-wardrowbe.requires;
 assert builtins.all (a: a.assertion) c.assertions;
 {
   nginxConfig = c.environment.etc."nginx/nginx.conf".source;
