@@ -49,23 +49,15 @@ Authelia supplies local password login and Nginx authenticates both frontend and
 API requests. Client identity headers are replaced; the existing shared secret
 is delivered at runtime, never embedded in the Nix store. Application Bearer
 headers remain intact. Neither automatic login nor development login is enabled.
-There is no usable default password. After deployment, set the password locally:
+No accounts are created automatically. On Cantonica, create each account explicitly
+with `sudo wardrowbe-password --add USERNAME --email EMAIL`. The helper prompts
+for the password twice without echo and requires at least 12 characters. Never
+send passwords through chat or pass them on the command line.
 
-```sh
-sudo wardrowbe-password
-```
-
-The initial username is `angela`, displayed as **Angela**. The helper prompts
-twice without echo, requires at least 12 characters, and preserves the password
-across restarts. Its technical account address is local metadata, not a real
-person's inferred email address.
-Never send the password through chat or pass it as a command-line argument.
-
-Only Angela is provisioned initially. Additional independent logins can be added
-later with `sudo wardrowbe-password --add USERNAME`; reset an existing account with
-`sudo wardrowbe-password USERNAME`. These commands prompt for passwords locally,
-preserve other users and take effect without a rebuild. The default command
-continues to target Angela. Adding a login does not share her Wardrowbe identity.
+Reset an existing password with `sudo wardrowbe-password USERNAME`. To correct an
+existing user's email without resetting their password or creating another login,
+use `sudo wardrowbe-password --set-email USERNAME --email EMAIL`. These account
+operations do not require a rebuild once the helper is deployed.
 
 The seven digest-pinned Podman containers keep PostgreSQL, Redis, photos and both
 job workers local. The additional public frontend reuses the same image and has
@@ -210,7 +202,7 @@ From an authorized client connected to the tailnet:
 
 ```sh
 ssh mpfammatter@100.123.172.42
-sudo wardrowbe-password
+sudo wardrowbe-password --add USERNAME --email EMAIL
 ```
 
 The SSH session supports an interactive terminal. Sudo uses the administrator's

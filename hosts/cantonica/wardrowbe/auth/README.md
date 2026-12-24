@@ -20,34 +20,25 @@ neither is enabled by this module alone.
   the authorization subrequest uses CookieSession only.
 - Native instance/user/group: `authelia-wardrowbe`. No fixed UID is allocated, so
   core UID/GID984 remain exclusively `wardrowbe`.
-- Initial user `angela`, display name **Angela**, technical email
-  `angela@cantonica.home.arpa`. No real person's email is inferred. Only Angela is
-  initialized; the database accepts multiple users and preserves their identities.
-- Bootstrap initializes an Argon2id hash of a random discarded password. There is
-  **no usable default password**. This permits the login UI to start before the
-  user configures their actual password; it does not enable automatic/dev login.
-- Set it **locally at a real terminal**, after service bootstrap:
+- Bootstrap creates an empty user database on a fresh install and leaves existing
+  accounts untouched. There is no default account, email, or password.
+  Authelia stays stopped until the first account is created; `--add` starts it.
+- Create each account explicitly on Cantonica:
 
   ```sh
-  sudo wardrowbe-password
+  sudo wardrowbe-password --add USERNAME --email EMAIL
   ```
 
-  Two `getpass` prompts; minimum12 characters. No password arguments, stdin pipes,
-  output, environment variable, shell history, or agent chat. Uses argon2-cffi's
-  standard `PasswordHasher` Argon2id defaults, not a custom password algorithm.
-  The database update is locked/atomic and Authelia watches it for changes.
-
-- To add a future user, run `sudo wardrowbe-password --add USERNAME`; to reset an
-  existing user's password, run `sudo wardrowbe-password USERNAME`. With no
-  username, the command targets Angela. Usernames are lowercase ASCII identifiers,
-  at most 32 characters, starting with a letter; digits, `_` and `-` are allowed.
-  The display name is derived from the username and the technical email is
-  `USERNAME@cantonica.home.arpa`. Creation is explicit: it refuses an existing
-  username or colliding email without changing the database. Password reset never
-  creates an unknown user. All other accounts and password hashes are preserved.
-  These are local runtime operations, not Nix rebuilds. Wardrowbe synchronizes
-  separate identities from the authenticated username/email on login; live
-  multi-account application acceptance remains a deployment check.
+  Usernames are lowercase ASCII identifiers, at most 32 characters, starting with
+  a letter; digits, `_` and `-` are allowed. The address is required. Existing
+  usernames and case-insensitive email collisions are rejected without a write.
+  The password is entered twice at a real terminal, without echo, and must be at
+  least 12 characters. Passwords are never accepted as command-line arguments.
+- Reset a password with `sudo wardrowbe-password USERNAME`; correct an existing
+  account's address with `sudo wardrowbe-password --set-email USERNAME --email EMAIL`.
+  The latter preserves the username and password. Before first native sign-in,
+  sign out and back in through the browser and verify the address and existing closet.
+  Changes are locked and atomic, and Authelia watches the database for updates.
 
 ## Persistent credentials and ordering
 

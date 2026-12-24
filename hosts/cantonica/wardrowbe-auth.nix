@@ -28,15 +28,18 @@ let
     name = "wardrowbe-password";
     text = ''
       usage() {
-        echo 'Usage: sudo wardrowbe-password [USERNAME] or --add USERNAME; passwords are prompted only' >&2
+        echo 'Usage: sudo wardrowbe-password USERNAME | --add USERNAME --email EMAIL | --set-email USERNAME --email EMAIL' >&2
         exit 1
       }
       case "$#" in
-        0) ;;
         1) case "$1" in --*) usage ;; esac ;;
-        2) if [ "$1" != --add ]; then usage; fi ;;
+        4) if { [ "$1" != --add ] && [ "$1" != --set-email ]; } || [ "$3" != --email ]; then usage; fi ;;
         *) usage ;;
       esac
+      if [ "$1" = --add ]; then
+        ${helper} password "$@"
+        exec ${pkgs.systemd}/bin/systemctl start authelia-wardrowbe.service
+      fi
       exec ${helper} password "$@"
     '';
   };
@@ -302,6 +305,8 @@ in
         # Filesystem notifier and local file auth need no network-online target.
         wants = lib.mkForce [ ];
         after = lib.mkForce [ "wardrowbe-auth-bootstrap.service" ];
+        # Authelia's file provider will not start with zero users.
+        serviceConfig.ExecCondition = "${helper} has-users";
       };
       nginx = {
         requires = [
