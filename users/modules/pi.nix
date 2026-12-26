@@ -17,6 +17,13 @@ let
   };
   # Keep pi-ask in-tree so its behavior changes atomically with this configuration.
   piAsk = ./pi/pi-ask;
+  piSearxng = pkgs.fetchzip {
+    url = "https://registry.npmjs.org/@oresk/pi-searxng/-/pi-searxng-0.2.2.tgz";
+    hash = "sha256-Y16jSAASonC/1tmc9qkS3MTDWrazc8i7ntJKtZsmrCc=";
+  };
+  piSearxngSettingsFile = jsonFormat.generate "pi-searxng.jsonc" {
+    searxngUrl = "https://search.tailbb897.ts.net";
+  };
   piSettings = {
     defaultModel = "gpt-6.2-sol";
     defaultProvider = "openai-codex";
@@ -25,7 +32,7 @@ let
     packages = [
       "${piAsk}"
       "npm:pi-openai-codex-usage@0.1.2"
-      "npm:pi-web-search@1.3.1"
+      "${piSearxng}"
     ];
   };
   piAskSettings = {
@@ -43,6 +50,7 @@ in
 
   home.file = {
     ".pi/agent/AGENTS.md".source = ./pi/AGENTS.md;
+    ".pi/agent/pi-searxng.jsonc".source = piSearxngSettingsFile;
     ".pi/agent/extensions/color-swatches.ts".source = ./pi/extensions/color-swatches.ts;
     ".pi/agent/extensions/color-swatches-parser-plan.md".source =
       ./pi/extensions/color-swatches-parser-plan.md;
