@@ -2,7 +2,8 @@
   description = "One flake to rule them all";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    # Temporary: avoid the Microsoft GSL build failure on Apple Silicon (see readme.md).
+    nixpkgs.url = "github:NixOS/nixpkgs/3bc3e82dc9a58282e18d2d1e24b99bccb66c7289";
     # Temporary: use the last working mcp-nixos dependency set (see readme.md).
     nixpkgs-mcp-nixos.url = "github:NixOS/nixpkgs/2074cc672349f14240fb7ea90d509e0b643e9dd4";
     nix-darwin.url = "github:LnL7/nix-darwin";
