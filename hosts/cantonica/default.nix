@@ -2,6 +2,7 @@
 
 {
   imports = [
+    ./backups.nix
     ./hardware-configuration.nix
     ./kiosk.nix
     ./ssh.nix

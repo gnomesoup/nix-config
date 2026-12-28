@@ -11,6 +11,23 @@ assert cantonica.boot.loader.systemd-boot.enable;
 assert cantonica.boot.loader.systemd-boot.configurationLimit >= 2;
 assert cantonica.boot.loader.efi.canTouchEfiVariables;
 assert cantonica.services.iptsd.enable;
+assert (cantonica.services.managedBackups.enable or false);
+assert
+  builtins.attrNames cantonica.services.managedBackups.jobs.cantonica.destinations == [
+    "borgbase"
+    "hoth"
+  ];
+assert cantonica.services.managedBackups.repositories.cantonica-borgbase.urlFile != null;
+assert
+  (builtins.head cantonica.services.borgmatic.configurations.managed-cantonica-borgbase.repositories)
+  .path == "ssh://cantonica-borgbase/./repo";
+assert
+  cantonica.systemd.services.backup-cantonica-borgbase.environment.BORG_REPO
+  == "ssh://cantonica-borgbase/./repo";
+assert
+  cantonica.services.managedBackups.jobs.cantonica.requiredSqliteFiles == [
+    "/var/lib/authelia-wardrowbe/db.sqlite3"
+  ];
 assert
   let
     bar = builtins.fromJSON (

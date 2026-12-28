@@ -403,6 +403,7 @@
           modules = [
             ./hosts/cantonica
             nixos-hardware.nixosModules.microsoft-surface-pro-intel
+            sops-nix.nixosModules.sops
           ];
         };
 
