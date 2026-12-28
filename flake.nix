@@ -3,6 +3,8 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    # Temporary: use the last working mcp-nixos dependency set (see readme.md).
+    nixpkgs-mcp-nixos.url = "github:NixOS/nixpkgs/2074cc672349f14240fb7ea90d509e0b643e9dd4";
     nix-darwin.url = "github:LnL7/nix-darwin";
     nix-darwin.inputs.nixpkgs.follows = "nixpkgs";
 
@@ -65,6 +67,7 @@
       self,
       nix-darwin,
       nixpkgs,
+      nixpkgs-mcp-nixos,
       home-manager,
       freenet-core,
       sops-nix,
@@ -127,6 +130,9 @@
           );
 
           herdr-nvim-nav = final.callPackage ./pkgs/herdr-nvim-nav.nix { };
+
+          # Nixpkgs #607352: FastMCP's OAuth storage test blocks the current build.
+          mcp-nixos = nixpkgs-mcp-nixos.legacyPackages.${final.stdenv.hostPlatform.system}.mcp-nixos;
 
           pi-coding-agent = final.callPackage ./pkgs/pi-coding-agent.nix {
             src = pi-mono;
