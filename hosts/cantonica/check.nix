@@ -11,6 +11,11 @@ assert cantonica.boot.loader.systemd-boot.enable;
 assert cantonica.boot.loader.systemd-boot.configurationLimit >= 2;
 assert cantonica.boot.loader.efi.canTouchEfiVariables;
 assert cantonica.services.iptsd.enable;
+assert cantonica.programs.zsh.enable;
+assert cantonica.users.users.mpfammatter.shell == pkgs.zsh;
+assert cantonica.home-manager.users.mpfammatter.programs.zsh.shellAliases.gs == "git status";
+assert cantonica.home-manager.users.mpfammatter.programs.starship.enable;
+assert builtins.attrNames cantonica.home-manager.users == [ "mpfammatter" ];
 assert builtins.all
   (
     field:

@@ -404,6 +404,22 @@
             ./hosts/cantonica
             nixos-hardware.nixosModules.microsoft-surface-pro-intel
             sops-nix.nixosModules.sops
+            home-manager.nixosModules.home-manager
+            {
+              home-manager.useGlobalPkgs = true;
+              home-manager.useUserPackages = true;
+              home-manager.backupFileExtension = "backup";
+              home-manager.users.mpfammatter =
+                { pkgs, ... }:
+                {
+                  imports = [
+                    ./users/modules/mpfammatter-base.nix
+                    ./users/modules/vimBindingKeyboardLayout.nix
+                    ./users/modules/zsh.nix
+                  ];
+                  home.packages = [ pkgs.neovim ];
+                };
+            }
           ];
         };
 
