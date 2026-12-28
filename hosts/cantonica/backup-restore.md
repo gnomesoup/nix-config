@@ -29,10 +29,10 @@ and live photo traversal are not one atomic snapshot.
    and `sudo systemctl start backup-cantonica-borgbase.service` separately. Check
    the journal, successful completion records, and completed archives on both
    destinations. On Hoth, run both `backup-monitor-cantonica-*` services to check
-   remote freshness. Configure BorgBase missed-backup alerts. Cantonica's own
-   email alerts need root-private `smtp-username` and `smtp-password` files in
-   `/var/lib/managed-backups/notifications/`; this is independent of backup runs
-   and Hoth-side alerting. Test email delivery separately with `sudo backup-health test`.
+   remote freshness. Configure BorgBase missed-backup alerts. SOPS installs
+   Cantonica's email credentials as root-only runtime files from
+   `secrets/cantonica-backup-smtp.yaml`. Test email delivery separately with
+   `sudo backup-health test` and confirm receipt; archive success does not test email.
 5. From each destination extract one precise completed archive into a private
    disposable directory. Check the PostgreSQL dump with `pg_restore --list`, then
    restore it into an isolated matching PostgreSQL instance. Read a known photo

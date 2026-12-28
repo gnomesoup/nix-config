@@ -7,8 +7,11 @@ import sys
 
 AGENT = "age1ekuda2zpkys5vhzucpkgehfj6cf3asqvlu9tn8m30uemdd4gtgpsd97dk2"
 ALLOWED = {"inigo.yaml", "backup-shared.yaml", "ferrix-backups.yaml",
-           "mpfammatter-espanso.yaml"}
+           "mpfammatter-espanso.yaml", "cantonica-backup-repositories.yaml",
+           "cantonica-backup-smtp.yaml"}
 AGENT_PATTERNS = {
+    r"secrets/cantonica-backup-repositories\.yaml$",
+    r"secrets/cantonica-backup-smtp\.yaml$",
     r"secrets/mpfammatter-espanso\.yaml$",
     r"secrets/(inigo|backup-shared|ferrix-backups)\.yaml$",
     r"secrets/(inigo|backup-shared|ferrix-backups|mpfammatter-espanso)\.yaml$",

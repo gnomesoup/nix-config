@@ -49,14 +49,20 @@ in
             ../../secrets/cantonica-backup-client.yaml
           else
             ../../secrets/cantonica-backup-repositories.yaml;
-      });
+      })
+    // lib.genAttrs [ "cantonica-backup/smtp-username" "cantonica-backup/smtp-password" ] (name: {
+      key = lib.removePrefix "cantonica-backup/" name;
+      sopsFile = ../../secrets/cantonica-backup-smtp.yaml;
+      owner = "root";
+      group = "root";
+      mode = "0400";
+    });
 
-  systemd.tmpfiles.rules = [ "d /var/lib/managed-backups/notifications 0700 root root -" ];
   services.managedBackups = {
     enable = true;
     notifications = {
-      usernameFile = "/var/lib/managed-backups/notifications/smtp-username";
-      passwordFile = "/var/lib/managed-backups/notifications/smtp-password";
+      usernameFile = secret "smtp-username";
+      passwordFile = secret "smtp-password";
     };
     repositories = {
       cantonica-hoth = {

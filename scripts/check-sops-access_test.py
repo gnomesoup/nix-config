@@ -19,6 +19,9 @@ class AccessPolicyTests(unittest.TestCase):
         self.rules = [
             (r"secrets/(inigo|backup-shared|ferrix-backups|mpfammatter-espanso)\.yaml$",
              [HUMAN, AGENT]),
+            (r"secrets/cantonica-backup-repositories\.yaml$", [HUMAN, AGENT]),
+            (r"secrets/cantonica-backup-smtp\.yaml$", [HUMAN, AGENT]),
+            (r"secrets/cantonica-backup-client\.yaml$", [HUMAN]),
             (r".*\.sops$", [HUMAN]),
             (r"secrets/.*\.yaml$", [HUMAN]),
         ]
@@ -26,6 +29,9 @@ class AccessPolicyTests(unittest.TestCase):
         for name in ("inigo", "backup-shared", "ferrix-backups", "mpfammatter-espanso"):
             self.write_file(name, [HUMAN, AGENT])
         self.write_file("secrets", [HUMAN])
+        self.write_file("cantonica-backup-repositories", [HUMAN, AGENT])
+        self.write_file("cantonica-backup-smtp", [HUMAN, AGENT])
+        self.write_file("cantonica-backup-client", [HUMAN])
 
     def write_policy(self):
         text = "creation_rules:\n"
@@ -49,6 +55,10 @@ class AccessPolicyTests(unittest.TestCase):
 
     def test_agent_recipient_in_restricted_file_fails(self):
         self.write_file("secrets", [HUMAN, AGENT])
+        self.assertNotEqual(self.run_check().returncode, 0)
+
+    def test_cantonica_client_keys_remain_restricted(self):
+        self.write_file("cantonica-backup-client", [HUMAN, AGENT])
         self.assertNotEqual(self.run_check().returncode, 0)
 
     def test_generic_yaml_policy_cannot_grant_agent_access(self):

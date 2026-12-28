@@ -11,6 +11,23 @@ assert cantonica.boot.loader.systemd-boot.enable;
 assert cantonica.boot.loader.systemd-boot.configurationLimit >= 2;
 assert cantonica.boot.loader.efi.canTouchEfiVariables;
 assert cantonica.services.iptsd.enable;
+assert builtins.all
+  (
+    field:
+    let
+      credential = cantonica.sops.secrets."cantonica-backup/smtp-${field}";
+      notifications = cantonica.services.managedBackups.notifications;
+    in
+    credential.mode == "0400"
+    && credential.owner == "root"
+    && credential.group == "root"
+    && notifications."${field}File" == credential.path
+    && builtins.baseNameOf (toString credential.sopsFile) == "cantonica-backup-smtp.yaml"
+  )
+  [
+    "username"
+    "password"
+  ];
 assert (cantonica.services.managedBackups.enable or false);
 assert
   builtins.attrNames cantonica.services.managedBackups.jobs.cantonica.destinations == [
