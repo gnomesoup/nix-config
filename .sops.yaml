@@ -1,4 +1,24 @@
 creation_rules:
+  - path_regex: secrets/cantonica-backup-client\.yaml$
+    age: >-
+      age1u7hndygn3nhc4ymn4krrmw8czyc88yneakjca9ms2nrwunzsuqxqnqwhnd
+  - path_regex: secrets/cantonica-backup-repositories\.yaml$
+    age: >-
+      age1u7hndygn3nhc4ymn4krrmw8czyc88yneakjca9ms2nrwunzsuqxqnqwhnd,
+      age1u54mu5rx2p36lxzth3u9sjs4nw67w63jn5zu9qgm5tyspht6fgvsclymnd,
+      age1pv0pzjgafacjv9adpss764dajs5pz3lspx4urzfv5h5w3mfskgvspyycpm,
+      age1lxvd73pd0l7pxehwcemlwsw6dttce9tsh3fh9vymapr2t3u59chslaqxvy,
+      age1fec3x6tcm7645f8e4pxak0uu0fvrwg8kdu50lmxe36vmdpe5p5us8ukzw9,
+      age1zl6825zynep3z4d7rlqhwlk7a3qy2l4796e6rzcmrl9kxcfx0uvqjj6ml3,
+      age1ekuda2zpkys5vhzucpkgehfj6cf3asqvlu9tn8m30uemdd4gtgpsd97dk2
+  - path_regex: secrets/cantonica-backup-smtp\.yaml$
+    age: >-
+      age1u7hndygn3nhc4ymn4krrmw8czyc88yneakjca9ms2nrwunzsuqxqnqwhnd,
+      age1pv0pzjgafacjv9adpss764dajs5pz3lspx4urzfv5h5w3mfskgvspyycpm,
+      age1lxvd73pd0l7pxehwcemlwsw6dttce9tsh3fh9vymapr2t3u59chslaqxvy,
+      age1fec3x6tcm7645f8e4pxak0uu0fvrwg8kdu50lmxe36vmdpe5p5us8ukzw9,
+      age1zl6825zynep3z4d7rlqhwlk7a3qy2l4796e6rzcmrl9kxcfx0uvqjj6ml3,
+      age1ekuda2zpkys5vhzucpkgehfj6cf3asqvlu9tn8m30uemdd4gtgpsd97dk2
   - path_regex: secrets/mpfammatter-espanso\.yaml$
     age: >-
       age1pv0pzjgafacjv9adpss764dajs5pz3lspx4urzfv5h5w3mfskgvspyycpm,

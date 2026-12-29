@@ -11,6 +11,10 @@ let
   frontendImage = "ghcr.io/anyesh/wardrowbe@sha256:3d90492983bfc039f3c030d9ba3dfb441f006c2f93940627565fae7e115e4d64";
   origin = "https://wardrobe.mmjo.com";
   localOrigin = "https://cantonica.tailbb897.ts.net";
+  rembgModel = pkgs.fetchurl {
+    url = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx";
+    hash = "sha256-MJyEaSWN2nQnk9zg6+qObdOTF0+Jk0cz7MixTHb03dg=";
+  };
   appEnvironment = {
     PUID = "984";
     PGID = "984";
@@ -164,14 +168,19 @@ in
             "app.workers.worker.WorkerSettings"
           ];
         };
-        wardrowbe-image-worker = (app "768m" "0.75") // {
+        # Full-size images can exceed 768 MiB even with the smaller model.
+        wardrowbe-image-worker = (app "1280m" "0.75") // {
+          environment = appEnvironment // {
+            BG_REMOVAL_MODEL = "u2netp";
+            REMBG_HOME = "/opt/wardrowbe-rembg";
+          };
           cmd = [
             "arq"
             "app.workers.image_worker.ImageWorkerSettings"
           ];
           volumes = [
             "${state}/uploads:/data/uploads"
-            "${state}/rembg-models:/opt/rembg/models"
+            "${rembgModel}:/opt/wardrowbe-rembg/models/u2netp/u2netp.onnx:ro"
           ];
         };
       };

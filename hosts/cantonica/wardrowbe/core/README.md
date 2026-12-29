@@ -56,13 +56,15 @@ application itself may perform best-effort remote AI health calls; this is not a
 systemd startup gate and AI success is not migration readiness.
 
 Container memory limits are 256m PostgreSQL, 128m Redis, 384m API, 256m frontend,
-384m tagging worker, 768m image worker, with CPU and PID caps and container swap
+384m tagging worker, 1280m image worker, with CPU and PID caps and container swap
 capped at the same memory value. Migration is capped at 512m before the app
 starts. These are conservative ceilings, **not measured working-set guarantees**.
-There is no rembg prewarm/model-download command. Upstream lazily initializes
-rembg on explicit background removal; large rembg inference may hit its worker
-limit. Validate that optional operation on the Surface rather than promising it
-fits. Image decode is capped at 12 megapixels and uploads at 20 MB; proxy body
+The image worker loads the smaller `u2netp` rembg model from a read-only,
+hash-pinned Nix store file, so the first job does not need internet access.
+Background removal remains single-job and local. Verify on the Surface with
+a representative garment and check worker restarts and mask quality; local
+memory probes do not verify the deployed container. Image decode is capped at
+12 megapixels and uploads at 20 MB; proxy body
 limits should match. Queue Redis uses AOF/everysec and noeviction; it is not a
 backup or a guarantee against all job loss.
 

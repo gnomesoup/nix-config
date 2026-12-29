@@ -86,29 +86,58 @@ let
         '') repos.${name}.requiredMounts
       )}
     '';
+  sshArgs =
+    r:
+    lib.escapeShellArgs (
+      [
+        "-i"
+        r.sshKeyFile
+        "-o"
+        "BatchMode=yes"
+        "-o"
+        "IdentitiesOnly=yes"
+        "-o"
+        "StrictHostKeyChecking=yes"
+        "-o"
+        "UserKnownHostsFile=${r.knownHostsFile}"
+        "-o"
+        "GlobalKnownHostsFile=/dev/null"
+        "-o"
+        "ConnectTimeout=30"
+        "-o"
+        "ServerAliveInterval=30"
+        "-o"
+        "ServerAliveCountMax=3"
+      ]
+      ++ lib.optionals (r.urlFile != null) [
+        "-o"
+        "HostKeyAlias=${r.sshHostname}"
+      ]
+    );
   sshCommand =
     r:
-    lib.escapeShellArgs [
-      "${pkgs.openssh}/bin/ssh"
-      "-i"
-      r.sshKeyFile
-      "-o"
-      "BatchMode=yes"
-      "-o"
-      "IdentitiesOnly=yes"
-      "-o"
-      "StrictHostKeyChecking=yes"
-      "-o"
-      "UserKnownHostsFile=${r.knownHostsFile}"
-      "-o"
-      "GlobalKnownHostsFile=/dev/null"
-      "-o"
-      "ConnectTimeout=30"
-      "-o"
-      "ServerAliveInterval=30"
-      "-o"
-      "ServerAliveCountMax=3"
-    ];
+    if r.urlFile == null then
+      "${pkgs.openssh}/bin/ssh ${sshArgs r}"
+    else
+      toString (
+        pkgs.writeShellScript "backup-ssh-${r.sshHostname}" ''
+          set -euo pipefail
+          repo="$(${pkgs.coreutils}/bin/cat ${lib.escapeShellArg r.urlFile})"
+          if [[ ! "$repo" =~ ^ssh://([a-zA-Z0-9_-]+)@([a-zA-Z0-9.-]+)/\./repo$ ]]; then
+            printf '%s\n' 'Invalid private backup repository URL' >&2
+            exit 1
+          fi
+          # OpenSSH closes inherited descriptors before reading -F.
+          # Use a private, short-lived config instead of putting the endpoint in argv.
+          umask 077
+          directory="$(${pkgs.coreutils}/bin/mktemp -d)"
+          trap '${pkgs.coreutils}/bin/rm -rf -- "$directory"' EXIT
+          printf 'Host %s\n  HostName %s\n  User %s\n' \
+            ${lib.escapeShellArg r.sshHostname} "''${BASH_REMATCH[2]}" "''${BASH_REMATCH[1]}" > "$directory/config"
+          ${pkgs.openssh}/bin/ssh ${sshArgs r} -F "$directory/config" "$@"
+        ''
+      );
+  borgUrl = r: if r.urlFile == null then r.url else "ssh://${r.sshHostname}/./repo";
   repoState =
     name:
     if repos.${name}.localUser == "root" then
@@ -127,11 +156,11 @@ let
       r = repos.${name};
     in
     {
-      BORG_REPO = r.url;
       BORG_PASSCOMMAND = "${pkgs.coreutils}/bin/cat ${lib.escapeShellArg r.passphraseFile}";
       BORG_CACHE_DIR = repoCache name;
       BORG_SECURITY_DIR = "${repoState name}/security";
       BORG_KEYS_DIR = "${repoState name}/keys";
+      BORG_REPO = borgUrl r;
     }
     // lib.optionalAttrs (r.sshHostname != null) { BORG_RSH = sshCommand r; };
   wrappers = lib.mapAttrs (
@@ -161,6 +190,7 @@ let
       ${lib.concatStringsSep "\n" (
         lib.mapAttrsToList (key: value: "export ${key}=${lib.escapeShellArg value}") (borgEnvironment name)
       )}
+
       ${lib.optionalString (r.localUser != "root") ''
         export BORG_PASSPHRASE="$(${pkgs.coreutils}/bin/cat ${lib.escapeShellArg r.passphraseFile})"
         unset BORG_PASSCOMMAND
@@ -240,7 +270,7 @@ let
         source_id = e.job.sourceId;
         repository_id = e.target.repository;
         borg_command = [ (borg e.target.repository) ];
-        borgmatic_command = [ "${pkgs.borgmatic}/bin/borgmatic" ];
+        borgmatic_command = [ (lib.getExe pkgs.borgmatic) ];
         borgmatic_config = "/etc/borgmatic.d/managed-${e.id}.yaml";
         state_directory = state;
         staging_directory = "${state}/jobs/${e.id}/staging";
@@ -332,9 +362,11 @@ in
         types.submodule {
           options = {
             url = mkOption {
-              type = types.str;
+              type = types.nullOr types.str;
+              default = null;
               description = "Existing repository path or SSH URL.";
             };
+            urlFile = optionalString "Root-private runtime SSH URL; sshHostname supplies its pinned host-key alias.";
             sourceId = mkOption {
               type = types.strMatching "[a-z0-9][a-z0-9-]*";
               description = "Completed-archive source namespace.";
@@ -426,7 +458,11 @@ in
     ]
     ++ lib.mapAttrsToList (name: r: {
       assertion =
-        (!r.receiver.enable || (r.localUser != "root" && r.receiver.name != "" && r.requiredMounts != { }))
+        ((r.url == null) != (r.urlFile == null))
+        && (r.urlFile == null || (r.sshHostname != null && !r.receiver.enable))
+        && (
+          !r.receiver.enable || (r.localUser != "root" && r.receiver.name != "" && r.requiredMounts != { })
+        )
         && (r.sshHostname == null || r.sshKeyFile != "")
         && (!r.generateSSHKey || r.sshHostname != null)
         && (r.localUser == "root" || r.sshHostname == null);
@@ -471,7 +507,7 @@ in
               ];
               repositories = [
                 {
-                  path = e.repo.url;
+                  path = borgUrl e.repo;
                   label = e.destination;
                 }
               ];

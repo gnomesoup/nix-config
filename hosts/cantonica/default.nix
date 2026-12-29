@@ -2,6 +2,7 @@
 
 {
   imports = [
+    ./backups.nix
     ./hardware-configuration.nix
     ./kiosk.nix
     ./ssh.nix
@@ -44,10 +45,10 @@
   i18n.defaultLocale = "en_US.UTF-8";
 
   # Retain the installer-created password and existing NetworkManager profiles.
-  # Do not import the general desktop Home Manager profile on this appliance.
   users.mutableUsers = true;
   users.users.mpfammatter = {
     isNormalUser = true;
+    shell = pkgs.zsh;
     extraGroups = [
       "wheel"
       "networkmanager"
@@ -60,6 +61,9 @@
     htop
     vim
   ];
+
+  programs.direnv.enable = true;
+  programs.zsh.enable = true;
 
   # Enroll interactively with `sudo tailscale up`; keep auth keys out of Git.
   services.tailscale.enable = true;

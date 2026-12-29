@@ -118,6 +118,13 @@ assert all (
   && c.environmentFiles == [ "/var/lib/wardrowbe/secrets/backend.env" ]
   && contains "/var/lib/wardrowbe/uploads:/data/uploads" c.volumes
 ) appNames;
+assert containers.wardrowbe-image-worker.environment.BG_REMOVAL_MODEL == "u2netp";
+assert !(containers.wardrowbe-worker.environment ? BG_REMOVAL_MODEL);
+assert contains "--memory=1280m" containers.wardrowbe-image-worker.extraOptions;
+assert contains "--memory-swap=1280m" containers.wardrowbe-image-worker.extraOptions;
+assert containers.wardrowbe-image-worker.environment.REMBG_HOME == "/opt/wardrowbe-rembg";
+assert builtins.any (lib.hasSuffix ":/opt/wardrowbe-rembg/models/u2netp/u2netp.onnx:ro")
+  containers.wardrowbe-image-worker.volumes;
 assert containers.wardrowbe-frontend.environment.DEV_MODE == "false";
 assert containers.wardrowbe-frontend.environment.BACKEND_URL == "http://wardrowbe-backend:8000";
 assert cfg.systemd.services.wardrowbe-migrate.serviceConfig.Type == "oneshot";

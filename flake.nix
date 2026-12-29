@@ -2,7 +2,10 @@
   description = "One flake to rule them all";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    # Temporary: avoid the Microsoft GSL build failure on Apple Silicon (see readme.md).
+    nixpkgs.url = "github:NixOS/nixpkgs/3bc3e82dc9a58282e18d2d1e24b99bccb66c7289";
+    # Temporary: use the last working mcp-nixos dependency set (see readme.md).
+    nixpkgs-mcp-nixos.url = "github:NixOS/nixpkgs/2074cc672349f14240fb7ea90d509e0b643e9dd4";
     nix-darwin.url = "github:LnL7/nix-darwin";
     nix-darwin.inputs.nixpkgs.follows = "nixpkgs";
 
@@ -40,7 +43,8 @@
     };
 
     hermes-agent = {
-      url = "github:NousResearch/hermes-agent";
+      # Temporary: keep the revision that builds with the offline pnpm store (see readme.md).
+      url = "github:NousResearch/hermes-agent/18ea42187cb1edc6676a11688065743111b26e38";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
@@ -65,6 +69,7 @@
       self,
       nix-darwin,
       nixpkgs,
+      nixpkgs-mcp-nixos,
       home-manager,
       freenet-core,
       sops-nix,
@@ -127,6 +132,9 @@
           );
 
           herdr-nvim-nav = final.callPackage ./pkgs/herdr-nvim-nav.nix { };
+
+          # Nixpkgs #607352: FastMCP's OAuth storage test blocks the current build.
+          mcp-nixos = nixpkgs-mcp-nixos.legacyPackages.${final.stdenv.hostPlatform.system}.mcp-nixos;
 
           pi-coding-agent = final.callPackage ./pkgs/pi-coding-agent.nix {
             src = pi-mono;
@@ -403,6 +411,23 @@
           modules = [
             ./hosts/cantonica
             nixos-hardware.nixosModules.microsoft-surface-pro-intel
+            sops-nix.nixosModules.sops
+            home-manager.nixosModules.home-manager
+            {
+              home-manager.useGlobalPkgs = true;
+              home-manager.useUserPackages = true;
+              home-manager.backupFileExtension = "backup";
+              home-manager.users.mpfammatter =
+                { pkgs, ... }:
+                {
+                  imports = [
+                    ./users/modules/mpfammatter-base.nix
+                    ./users/modules/vimBindingKeyboardLayout.nix
+                    ./users/modules/zsh.nix
+                  ];
+                  home.packages = [ pkgs.neovim ];
+                };
+            }
           ];
         };
 

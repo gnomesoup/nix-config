@@ -11,6 +11,45 @@ assert cantonica.boot.loader.systemd-boot.enable;
 assert cantonica.boot.loader.systemd-boot.configurationLimit >= 2;
 assert cantonica.boot.loader.efi.canTouchEfiVariables;
 assert cantonica.services.iptsd.enable;
+assert cantonica.programs.zsh.enable;
+assert cantonica.users.users.mpfammatter.shell == pkgs.zsh;
+assert cantonica.home-manager.users.mpfammatter.programs.zsh.shellAliases.gs == "git status";
+assert cantonica.home-manager.users.mpfammatter.programs.starship.enable;
+assert builtins.attrNames cantonica.home-manager.users == [ "mpfammatter" ];
+assert builtins.all
+  (
+    field:
+    let
+      credential = cantonica.sops.secrets."cantonica-backup/smtp-${field}";
+      notifications = cantonica.services.managedBackups.notifications;
+    in
+    credential.mode == "0400"
+    && credential.owner == "root"
+    && credential.group == "root"
+    && notifications."${field}File" == credential.path
+    && builtins.baseNameOf (toString credential.sopsFile) == "cantonica-backup-smtp.yaml"
+  )
+  [
+    "username"
+    "password"
+  ];
+assert (cantonica.services.managedBackups.enable or false);
+assert
+  builtins.attrNames cantonica.services.managedBackups.jobs.cantonica.destinations == [
+    "borgbase"
+    "hoth"
+  ];
+assert cantonica.services.managedBackups.repositories.cantonica-borgbase.urlFile != null;
+assert
+  (builtins.head cantonica.services.borgmatic.configurations.managed-cantonica-borgbase.repositories)
+  .path == "ssh://cantonica-borgbase/./repo";
+assert
+  cantonica.systemd.services.backup-cantonica-borgbase.environment.BORG_REPO
+  == "ssh://cantonica-borgbase/./repo";
+assert
+  cantonica.services.managedBackups.jobs.cantonica.requiredSqliteFiles == [
+    "/var/lib/authelia-wardrowbe/db.sqlite3"
+  ];
 assert
   let
     bar = builtins.fromJSON (
@@ -132,6 +171,7 @@ pkgs.runCommand "cantonica-base-check"
       pkgs.nginx
       pkgs.nodejs
       pkgs.openssh
+      cantonica.services.redis.package
       (pkgs.python3.withPackages (ps: [
         ps.argon2-cffi
         ps.cryptography

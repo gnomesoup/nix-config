@@ -56,6 +56,16 @@ neither is enabled by this module alone.
   an unauthenticated protected API request, and fresh browser login. Confirm the
   browser shows the expected email and existing closet before native sign-in.
 
+## Remember Me
+
+Browser logins with Remember Me selected last 185 days at the Authelia layer.
+Unchecked logins retain the normal idle and expiration limits. Sessions live in a
+dedicated, disk-backed Redis instance reachable only over a Unix socket shared
+with the Authelia group. Switching from in-memory sessions requires signing in
+again once. Verify the kiosk still opens the closet without a password prompt
+after the shorter Wardrowbe API token expires; the gateway test does not exercise
+the frontend's automatic re-sign-in.
+
 ## Persistent credentials and ordering
 
 - Core state `/var/lib/wardrowbe/secrets/state.json` remains authoritative. The
