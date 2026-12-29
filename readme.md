@@ -66,6 +66,25 @@ nix build --no-link --no-write-lock-file \
 Once that build passes, restore `nixpkgs.url` to `github:NixOS/nixpkgs/nixpkgs-unstable`
 and run `nix flake update nixpkgs`.
 
+## Temporary Hermes Agent pin
+
+The shared `hermes-agent` input is pinned to `18ea42187cb1`. Revision `e7fccdec2afe`
+fails the `exegol` build with `ERR_PNPM_NO_OFFLINE_TARBALL` because its offline pnpm
+store is missing dependencies. This workaround changes the flake revision, not the
+package build.
+
+To check whether the pin can be removed, build `exegol` with the newer input without
+changing `flake.lock`:
+
+```sh
+nix build --no-link --no-write-lock-file \
+  --override-input hermes-agent github:NousResearch/hermes-agent \
+  .#darwinConfigurations.exegol.system
+```
+
+Once the full build passes, restore the unpinned `hermes-agent` URL and run
+`nix flake update hermes-agent`.
+
 ## Home Manager
 
 ### Temporary `mcp-nixos` pin

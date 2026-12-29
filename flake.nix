@@ -43,7 +43,8 @@
     };
 
     hermes-agent = {
-      url = "github:NousResearch/hermes-agent";
+      # Temporary: keep the revision that builds with the offline pnpm store (see readme.md).
+      url = "github:NousResearch/hermes-agent/18ea42187cb1edc6676a11688065743111b26e38";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
