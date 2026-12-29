@@ -50,7 +50,7 @@ edits.
   production hosts.
 - `nixos-rebuild switch --flake .#hoth` — activate immediately on the `hoth` host.
 - `darwin-rebuild build --flake .#Coruscant` — build macOS profile offline.
-- `darwin-rebuild test --flake .#Coruscant` — validate macOS changes without switching.
+- `darwin-rebuild test --flake .#Coruscant` — test macOS changes without switching.
 - `darwin-rebuild switch --flake .#Coruscant` — apply macOS changes.
 - `home-manager switch --flake .#mpfammatter` — use only for debugging user profiles.
 - `nix build .#darwinConfigurations.Tests-Virtual-Machine.system` — CI-friendly macOS
@@ -59,13 +59,11 @@ edits.
 ## Targeted Tests
 
 - `nix flake check .#nixosConfigurations.hoth` — limit checks to a single host.
-- `nix flake check --impure --keep-going` — include impure bits when needed and continue
-  on failure.
-- `nix eval .#nixosConfigurations.hoth.config.services.samba` — spot-check option trees.
+- `nix flake check --impure --keep-going` — allow impurity and continue on failure.
+- `nix eval .#nixosConfigurations.hoth.config.services.samba` — inspect options.
 - `nix build .#checks.x86_64-linux.<checkName>` — run an individual check output once
   defined.
-- `nixos-rebuild test --flake .#nixvm` — best proxy for “single test” on NixOS desktop
-  hosts.
+- `nixos-rebuild test --flake .#nixvm` — single-test proxy for NixOS desktop hosts.
 
 ## Single-Test Equivalents
 
@@ -86,7 +84,8 @@ edits.
 
 - If an upstream update breaks a shared package or dependency, temporarily pin the
   smallest affected package or input to its last verified working revision in the shared
-  configuration. Keep unrelated updates rather than reverting the whole lockfile.
+  configuration. Keep unrelated updates rather than reverting the whole lockfile. Verify
+  the pin with a build on each affected platform.
 - Don't add per-host patches, alternate packages, or disabled checks just to get a
   rebuild through. If a host needs immediate recovery, use its last working generation
   rather than making it an exception in the repo.
@@ -126,8 +125,8 @@ edits.
   applicable.
 - Place inline comments above the block they describe; avoid trailing comments unless
   short.
-- For host files, maintain the pattern: imports → secrets → boot → nix settings →
-  networking → locale → users → packages → services → footers.
+- Order host files by imports, secrets, boot, Nix settings, networking, locale, users,
+  packages, services, then footers.
 - In user modules, configure `home` first, then `programs`, then `home.packages`.
 
 ## Formatting & Types
@@ -192,8 +191,7 @@ edits.
 
 ## Common Pitfalls
 
-- Forgetting to enable `nix-command flakes` on new hosts stalls rebuilds—mirror existing
-  settings.
+- Mirror existing `nix-command flakes` settings on new hosts to avoid stalled rebuilds.
 - Missing `home-manager.backupFileExtension` duplicates dotfiles; keep it consistent
   with flake outputs.
 - After updating the `pi-mono` input, run `nix run .#update-pi-coding-agent` to refresh

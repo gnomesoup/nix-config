@@ -47,6 +47,44 @@ clone repo and change into new directory
 nix run darwin-rebuild -- switch --flake .#
 ```
 
+## Temporary Nixpkgs pin
+
+The shared `nixpkgs` input is pinned to `3bc3e82dc9a5` because the unstable revision
+`dc6ea0273c33` fails to build Microsoft GSL 4.2.2 on Apple Silicon. Its test build
+treats Clang 23 lifetime warnings as errors, blocking the ONNX Runtime dependency of
+Hermes Desktop on `exegol`. The pin uses the upstream package unchanged.
+
+To check whether the pin can be removed, try the unstable branch without modifying
+`flake.lock`:
+
+```sh
+nix build --no-link --no-write-lock-file \
+  --override-input nixpkgs github:NixOS/nixpkgs/nixpkgs-unstable \
+  .#darwinConfigurations.exegol.system
+```
+
+Once that build passes, restore `nixpkgs.url` to `github:NixOS/nixpkgs/nixpkgs-unstable`
+and run `nix flake update nixpkgs`.
+
+## Temporary Hermes Agent pin
+
+The shared `hermes-agent` input is pinned to `18ea42187cb1`. Revision `e7fccdec2afe`
+fails the `exegol` build with `ERR_PNPM_NO_OFFLINE_TARBALL` because its offline pnpm
+store is missing dependencies. This workaround changes the flake revision, not the
+package build.
+
+To check whether the pin can be removed, build `exegol` with the newer input without
+changing `flake.lock`:
+
+```sh
+nix build --no-link --no-write-lock-file \
+  --override-input hermes-agent github:NousResearch/hermes-agent \
+  .#darwinConfigurations.exegol.system
+```
+
+Once the full build passes, restore the unpinned `hermes-agent` URL and run
+`nix flake update hermes-agent`.
+
 ## Home Manager
 
 ### Temporary `mcp-nixos` pin
@@ -54,9 +92,9 @@ nix run darwin-rebuild -- switch --flake .#
 The shared overlay takes `mcp-nixos` 3.0.2 from `nixpkgs-mcp-nixos`, the last working
 Nixpkgs revision (`2074cc672349`). The same version fails against newer Nixpkgs
 dependencies because a FastMCP OAuth storage test fails. See
-[Nixpkgs issue #607352](https://github.com/NixOS/nixpkgs/issues/607352). The main
-`nixpkgs` input stays on unstable, so other packages can still update. This pin is for
-Pi's `mcp-nixos`, not Ferrix's separate Hermes MCP package.
+[Nixpkgs issue #607352](https://github.com/NixOS/nixpkgs/issues/607352). This pin is
+independent of the main `nixpkgs` input and applies to Pi's `mcp-nixos`, not Ferrix's
+separate Hermes MCP package.
 
 **Remove the pin once the unmodified package builds on the main Nixpkgs input.** After
 updating that input, test it without the overlay:
