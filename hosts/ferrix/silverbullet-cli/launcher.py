@@ -16,6 +16,7 @@ import tempfile
 CREDENTIAL_DIRECTORIES = (
     Path("/run/credentials/hermes-backend.service"),
     Path("/run/credentials/hermes-agent.service"),
+    Path("/run/credentials/inigo-inbox.service"),
 )
 
 

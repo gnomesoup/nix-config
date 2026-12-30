@@ -81,6 +81,10 @@ class LauncherTest(unittest.TestCase):
                 )
             self.assertTrue(upstream.called, "the systemd credential fallback was not used")
 
+    def test_inbox_systemd_credential_directory_is_recognized(self):
+        launcher = self.load_launcher()
+        self.assertIn(Path('/run/credentials/inigo-inbox.service'), launcher.CREDENTIAL_DIRECTORIES)
+
     def test_connection_overrides_are_rejected_before_authentication(self):
         launcher = self.load_launcher()
         for option in ("--url", "--url=https://example.invalid", "--token", "--token=x", "--space", "-s"):
