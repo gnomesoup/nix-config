@@ -85,6 +85,19 @@ nix build --no-link --no-write-lock-file \
 Once the full build passes, restore the unpinned `hermes-agent` URL and run
 `nix flake update hermes-agent`.
 
+The shared package override sets the base version to `0.23.1`, the last stable
+ancestor of the pinned commit. The install stamp still stores the exact commit.
+Without the override, upstream Nix stamps `0.0.0` and rejects plugins such as
+Home Assistant that require a minimum Hermes version (NousResearch/hermes-agent#144616).
+Recheck the base version on a repin. Remove the override once upstream stamps it
+correctly, and run `nix build --no-link .#checks.x86_64-linux.hermes-version`.
+
+Ferrix installs the official Home Assistant plugin through `hermesHomeFiles`.
+Its full Hermes runtime already provides `aiohttp`; the catalog installer tries
+to modify an environment that Nix owns. When removing this declaration, remove
+the deployed `plugins/homeassistant` files separately: `hermesHomeFiles` does
+not prune previously installed files.
+
 ## Home Manager
 
 ### Temporary `mcp-nixos` pin

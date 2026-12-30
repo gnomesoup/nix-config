@@ -1,19 +1,15 @@
 {
   config,
-  hermesAgent,
   lib,
   mcpNixos,
+  mkHermesPackage,
   pkgs,
   ...
 }:
 
 let
   tailnetHost = "ferrix.tailbb897.ts.net";
-  system = pkgs.stdenv.hostPlatform.system;
-  hermesPackages = hermesAgent.packages.${system};
-  hermesPackage = hermesPackages.default.override {
-    pmPackages = pkgs.callPackage ../../pkgs/hermes-pm-packages.nix { inherit hermesPackages; };
-  };
+  hermesPackage = mkHermesPackage pkgs;
   nixConfigRoot = "/var/lib/inigo/nix-config";
   nixConfigUrl = "git@github.com:gnomesoup/nix-config.git";
   gitSshCommand = "${pkgs.openssh}/bin/ssh -i ${
@@ -45,6 +41,12 @@ let
   inigoSilverbulletPlugin = pkgs.callPackage ./inigo-silverbullet/package.nix { };
   inigoSilverbulletCli = pkgs.callPackage ./silverbullet-cli/package.nix { };
   mcpNixosPackage = mcpNixos.lib.mkMcpNixos { inherit pkgs; };
+  homeAssistantPluginSource = pkgs.fetchFromGitHub {
+    owner = "NousResearch";
+    repo = "hermes-official-plugins";
+    rev = "74185f308f771f060af21c6de97edceb40803f43";
+    hash = "sha256-WguoHSgfd6v3Z7+4Q19romslIFRHajfghuxNMY0WRcY=";
+  };
 in
 {
   imports = [
@@ -137,10 +139,28 @@ in
     group = "inigo";
     stateDir = "/var/lib/inigo";
 
-    hermesHomeFiles."skins/spacemacs-dark.yaml" = ./inigo-spacemacs-dark.yaml;
-    hermesHomeFiles."skills/nix-config-management/SKILL.md" = ./nix-config-management/SKILL.md;
-    hermesHomeFiles."skills/note-taking/silverbullet-journal-links/SKILL.md" =
-      ../../agents/skills/silverbullet-journal-links/SKILL.md;
+    hermesHomeFiles = {
+      "skins/spacemacs-dark.yaml" = ./inigo-spacemacs-dark.yaml;
+      "skills/nix-config-management/SKILL.md" = ./nix-config-management/SKILL.md;
+      "skills/note-taking/silverbullet-journal-links/SKILL.md" =
+        ../../agents/skills/silverbullet-journal-links/SKILL.md;
+    }
+    # The full Hermes package already includes aiohttp. Install into the path
+    # migration checks, without invoking the mutable uv dependency installer.
+    // lib.listToAttrs (
+      map
+        (
+          name:
+          lib.nameValuePair "plugins/homeassistant/${name}" "${homeAssistantPluginSource}/homeassistant/${name}"
+        )
+        [
+          "LICENSE"
+          "__init__.py"
+          "adapter.py"
+          "plugin.yaml"
+          "tools.py"
+        ]
+    );
 
     # The upstream default is its full package. Native mode keeps the runtime
     # reproducible; capability-gated tools activate when their backend exists.
@@ -180,6 +200,7 @@ in
       };
 
       plugins.enabled = [
+        "homeassistant"
         "inigo-silverbullet"
         "inigo-zulip"
       ];

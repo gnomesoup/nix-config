@@ -1,5 +1,5 @@
 {
-  hermesAgent,
+  config,
   lib,
   pkgs,
   ...
@@ -7,7 +7,7 @@
 
 let
   inigoZulipPlugin = pkgs.callPackage ./inigo-zulip/package.nix {
-    hermesVenv = hermesAgent.packages.${pkgs.stdenv.hostPlatform.system}.default.hermesVenv;
+    inherit (config.services.hermes-agent.package) hermesVenv;
   };
   inigoZulipProvision = pkgs.callPackage ./zulip-inigo-provision/package.nix { };
 in

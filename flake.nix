@@ -86,6 +86,28 @@
       piCodingAgentVersion =
         (builtins.fromJSON (builtins.readFile "${pi-mono}/packages/coding-agent/package.json")).version;
 
+      mkHermesPackage =
+        pkgs:
+        let
+          hermesPackages = hermes-agent.packages.${pkgs.stdenv.hostPlatform.system};
+        in
+        hermesPackages.default.override (
+          {
+            pmPackages = pkgs.callPackage ./pkgs/hermes-pm-packages.nix { inherit hermesPackages; };
+          }
+          # Do not carry this base version over to a different source revision.
+          //
+            pkgs.lib.optionalAttrs ((hermes-agent.rev or null) == "18ea42187cb1edc6676a11688065743111b26e38")
+              {
+                version = "0.23.1"; # Last stable ancestor; the stamp retains the exact commit.
+              }
+          // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+            callPackage = pkgs.newScope {
+              fetchPnpmDeps = pkgs.callPackage ./pkgs/hermes-pnpm-deps.nix { };
+            };
+          }
+        );
+
       # Keep local package additions in an overlay so every consumer of pkgs
       # (standalone Home Manager, NixOS, and nix-darwin) resolves the same
       # package set. We use this for pi-coding-agent because it is packaged in
@@ -94,23 +116,7 @@
       overlays.default =
         final: prev:
         {
-          hermes-desktop =
-            let
-              hermesPackages = hermes-agent.packages.${final.stdenv.hostPlatform.system};
-              pmPackages = final.callPackage ./pkgs/hermes-pm-packages.nix {
-                inherit hermesPackages;
-              };
-            in
-            (hermesPackages.default.override (
-              {
-                inherit pmPackages;
-              }
-              // final.lib.optionalAttrs final.stdenv.hostPlatform.isDarwin {
-                callPackage = final.newScope {
-                  fetchPnpmDeps = final.callPackage ./pkgs/hermes-pnpm-deps.nix { };
-                };
-              }
-            )).hermesDesktop;
+          hermes-desktop = (mkHermesPackage final).hermesDesktop;
 
           herdr = prev.herdr.overrideAttrs (
             _finalAttrs: previousAttrs: {
@@ -249,12 +255,12 @@
           };
 
           hermes-node-runtime = pkgs.callPackage ./pkgs/hermes-node-check.nix {
-            nodejs =
-              (hermes-agent.packages.x86_64-linux.default.override {
-                pmPackages = pkgs.callPackage ./pkgs/hermes-pm-packages.nix {
-                  hermesPackages = hermes-agent.packages.x86_64-linux;
-                };
-              }).hermesNpmLib.nodejs;
+            nodejs = (mkHermesPackage pkgs).hermesNpmLib.nodejs;
+          };
+
+          hermes-version = pkgs.callPackage ./pkgs/hermes-version-check.nix {
+            hermes = self.nixosConfigurations.ferrix.config.services.hermes-agent;
+            expectedRevision = hermes-agent.rev;
           };
 
           silverbullet-pi-extension =
@@ -453,7 +459,7 @@
         "ferrix" = nixpkgs.lib.nixosSystem {
           system = "x86_64-linux";
           specialArgs = {
-            hermesAgent = hermes-agent;
+            inherit mkHermesPackage;
             mcpNixos = mcp-nixos;
           };
           modules = [
