@@ -30,6 +30,8 @@ in
     enable = true;
     enableCompletion = true;
     initContent = ''
+      ${builtins.readFile ./apply.zsh}
+
       ${
         if pkgs.stdenv.hostPlatform.isDarwin then
           ''
@@ -470,7 +472,7 @@ in
       "glg" = "git log --graph --oneline";
       "glp" =
         "git log --pretty=format:'%C(yellow)%h %Cgreen%ad%Creset%Cred%d%Creset %s %C(bold blue)<%an>%Creset' --abbrev-commit --date=short";
-      "apply" = if pkgs.stdenv.hostPlatform.isDarwin then darwinSwitch else nixosSwitch;
+      "apply" = "__apply_nix_config ${if pkgs.stdenv.hostPlatform.isDarwin then "darwin" else "nixos"}";
       "drs" = darwinSwitch;
       "hms" = if pkgs.stdenv.hostPlatform.isDarwin then darwinSwitch else homeManagerSwitch;
       "nrs" = nixosSwitch;

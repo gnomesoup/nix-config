@@ -2,6 +2,7 @@
   lib,
   runCommand,
   hermes,
+  homeDocuments,
   expectedRevision,
 }:
 
@@ -18,9 +19,9 @@ runCommand "hermes-version-check" { } ''
   export HASS_TOKEN=test-fixture HASS_URL=http://127.0.0.1:9
   mkdir -p "$HERMES_HOME" "$HERMES_BUNDLED_PLUGINS"
   ${lib.concatStringsSep "\n" (
-    lib.mapAttrsToList (name: source: ''
-      install -D ${source} "$HERMES_HOME/${name}"
-    '') homeAssistantFiles
+    map (name: ''
+      install -D ${homeDocuments}/${name} "$HERMES_HOME/${name}"
+    '') (builtins.attrNames homeAssistantFiles)
   )}
   printf '%s\n' ${
     lib.escapeShellArg (builtins.toJSON { inherit (hermes.settings) plugins; })
@@ -43,6 +44,7 @@ runCommand "hermes-version-check" { } ''
   home = Path(os.environ["HERMES_HOME"])
   assert plugin_present("homeassistant", home), "Migration cannot see the managed plugin"
   manifest = yaml.safe_load((home / "plugins/homeassistant/plugin.yaml").read_text())
+  assert isinstance(manifest, dict), "Deployed Home Assistant manifest is not a YAML mapping"
   entry = SimpleNamespace(name=manifest["name"], requires_hermes=manifest["requires_hermes"])
   for error in (catalog_hermes_error(entry), requires_hermes_error(manifest)):
       assert error is None, error

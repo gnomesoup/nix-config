@@ -179,6 +179,29 @@
           pkgs = mkPkgs "x86_64-linux";
         in
         {
+          zsh-apply =
+            let
+              linux = self.nixosConfigurations.ferrix.config.home-manager.users.mpfammatter.programs.zsh;
+              darwin = self.darwinConfigurations.exegol.config.home-manager.users.mpfammatter.programs.zsh;
+              helper = ./users/modules/apply.zsh;
+            in
+            assert pkgs.lib.hasInfix (builtins.readFile helper) linux.initContent;
+            assert pkgs.lib.hasInfix (builtins.readFile helper) darwin.initContent;
+            pkgs.runCommand "zsh-apply-check"
+              {
+                nativeBuildInputs = [
+                  pkgs.git
+                  pkgs.python3
+                  pkgs.zsh
+                ];
+              }
+              ''
+                python3 ${./users/modules/apply_test.py} ${helper} \
+                  ${pkgs.lib.escapeShellArg linux.shellAliases.apply} \
+                  ${pkgs.lib.escapeShellArg darwin.shellAliases.apply} -v
+                touch "$out"
+              '';
+
           cantonica-base = import ./hosts/cantonica/check.nix {
             inherit pkgs;
             cantonica = self.nixosConfigurations.cantonica.config;
@@ -258,10 +281,19 @@
             nodejs = (mkHermesPackage pkgs).hermesNpmLib.nodejs;
           };
 
-          hermes-version = pkgs.callPackage ./pkgs/hermes-version-check.nix {
-            hermes = self.nixosConfigurations.ferrix.config.services.hermes-agent;
-            expectedRevision = hermes-agent.rev;
-          };
+          hermes-version =
+            let
+              hermes = self.nixosConfigurations.ferrix.config.services.hermes-agent;
+              inherit (import "${hermes-agent}/nix/moduleCommon.nix" { inherit (pkgs) lib; }) mkDocumentTree;
+            in
+            pkgs.callPackage ./pkgs/hermes-version-check.nix {
+              inherit hermes;
+              homeDocuments = mkDocumentTree {
+                inherit pkgs;
+                documents = hermes.hermesHomeFiles;
+              };
+              expectedRevision = hermes-agent.rev;
+            };
 
           silverbullet-pi-extension =
             let

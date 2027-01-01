@@ -47,6 +47,23 @@ let
     rev = "74185f308f771f060af21c6de97edceb40803f43";
     hash = "sha256-WguoHSgfd6v3Z7+4Q19romslIFRHajfghuxNMY0WRcY=";
   };
+  # Hermes treats a string with a store subpath as literal text. Give each
+  # file its own store output so the module copies it into the profile.
+  homeAssistantPluginFiles =
+    lib.genAttrs
+      [
+        "LICENSE"
+        "__init__.py"
+        "adapter.py"
+        "plugin.yaml"
+        "tools.py"
+      ]
+      (
+        name:
+        pkgs.runCommand "homeassistant-${name}" { } ''
+          cp ${homeAssistantPluginSource}/homeassistant/${name} "$out"
+        ''
+      );
 in
 {
   imports = [
@@ -147,20 +164,9 @@ in
     }
     # The full Hermes package already includes aiohttp. Install into the path
     # migration checks, without invoking the mutable uv dependency installer.
-    // lib.listToAttrs (
-      map
-        (
-          name:
-          lib.nameValuePair "plugins/homeassistant/${name}" "${homeAssistantPluginSource}/homeassistant/${name}"
-        )
-        [
-          "LICENSE"
-          "__init__.py"
-          "adapter.py"
-          "plugin.yaml"
-          "tools.py"
-        ]
-    );
+    // lib.mapAttrs' (
+      name: file: lib.nameValuePair "plugins/homeassistant/${name}" "${file}"
+    ) homeAssistantPluginFiles;
 
     # The upstream default is its full package. Native mode keeps the runtime
     # reproducible; capability-gated tools activate when their backend exists.
@@ -417,6 +423,7 @@ in
   systemd.services.hermes-agent = {
     after = [ "inigo-nix-config.service" ];
     requires = [ "inigo-nix-config.service" ];
+    restartTriggers = lib.attrValues homeAssistantPluginFiles;
     environment = {
       PYTHONTZPATH = "${pkgs.tzdata}/share/zoneinfo";
       GIT_SSH_COMMAND = gitSshCommand;
@@ -433,6 +440,7 @@ in
   systemd.services.hermes-backend = {
     after = [ "inigo-nix-config.service" ];
     requires = [ "inigo-nix-config.service" ];
+    restartTriggers = lib.attrValues homeAssistantPluginFiles;
     environment = {
       PYTHONTZPATH = "${pkgs.tzdata}/share/zoneinfo";
       GIT_SSH_COMMAND = gitSshCommand;

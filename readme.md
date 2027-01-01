@@ -47,6 +47,14 @@ clone repo and change into new directory
 nix run darwin-rebuild -- switch --flake .#
 ```
 
+### Apply published changes
+
+Run `apply` in Zsh to fast-forward a clean `~/nix-config` checkout on `main`
+from `origin/main`, then run the host's full system switch from that commit.
+It stops on a dirty or unpublished checkout or a failed pull. `apply` accepts
+only the optional `--show-trace` flag. `nrs` and `drs` still switch the local
+checkout without pulling.
+
 ## Temporary Nixpkgs pin
 
 The shared `nixpkgs` input is pinned to `3bc3e82dc9a5` because the unstable revision

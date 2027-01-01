@@ -220,9 +220,9 @@ edits.
 
 ## Quick Commands Cheat Sheet
 
-- Apply the active config automatically: `apply` alias → macOS uses
-  `sudo darwin-rebuild switch --flake ~/nix-config#$(scutil --get LocalHostName)`, Linux
-  uses `nixos-rebuild switch` followed by `home-manager switch`.
+- Apply the published config: `apply` fast-forwards a clean `~/nix-config` on
+  `main` from `origin/main`, then runs a full `darwin-rebuild switch` on macOS
+  or `nixos-rebuild switch` on NixOS. It never switches after a failed pull.
 - Update inputs: `nix flake update` (run with care, review `flake.lock`).
 - Garbage collect build artifacts: `nix-collect-garbage --delete-older-than 7d` (alias
   `garbage`).
